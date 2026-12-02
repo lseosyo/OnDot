@@ -1,0 +1,2045 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OnDot</title>
+<meta name="application-name" content="OnDot">
+<meta name="apple-mobile-web-app-title" content="OnDot">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root {
+  --bg: #F7F7F7;
+  --fg: #1a1a1a;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #151515; --fg: #f0f0f0; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg: #151515; --fg: #f0f0f0; color-scheme: dark; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+* { -webkit-tap-highlight-color: transparent; }
+button, .cal, .nav { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+button:focus, button:focus-visible { outline: none; }
+body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, "Noto Sans KR", sans-serif; }
+#app { padding: 0 0 110px; overflow-x: hidden; }
+.nav {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  display: flex; gap: 6px; padding: 8px;
+  border-radius: 999px;
+  background: rgba(120, 120, 128, 0.12);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+}
+.nav button {
+  width: 52px; height: 44px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--fg); opacity: 0.6;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.nav button.active { background: rgba(255, 255, 255, 0.35); opacity: 1; }
+.nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cal { height: 50vh; min-height: 320px; box-sizing: border-box; display: flex; flex-direction: column; gap: 0; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 0; background: transparent; }
+.cal-body { flex: 1; display: flex; flex-direction: column; box-sizing: border-box; padding: 4px 12px 0; background: transparent; }
+.cal-title { font-size: 17px; font-weight: 600; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.cal-head button { width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--fg); font-size: 22px; cursor: pointer; }
+.cal-dow, .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
+.cal-dow { font-size: 12px; padding-bottom: 4px; }
+.cal-dow div { opacity: 0.6; }
+.cal-dow div:first-child { color: #e5484d; opacity: 1; }
+.cal-dow div:last-child { color: #3b82f6; opacity: 1; }
+.cal-grid { flex: 1; grid-template-rows: repeat(6, 1fr); }
+.cal-day { border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 15px; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.cal-day span { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.cal-day span { position: relative; }
+.cal-badge { position: absolute; z-index: 2; top: -3px; right: -7px; box-sizing: border-box; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 999px; background: #8e8e93; color: #fff; box-shadow: 0 0 0 1.5px var(--bg); font-style: normal; font-size: 9px; font-weight: 600; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
+.cal-badge:empty { display: none; }
+.cal-day.out { opacity: 0.3; }
+.cal-day.sel span { background: rgba(120, 120, 128, 0.3); }
+.cal-day.red { color: #e5484d; }
+.cal-day.blue { color: #3b82f6; }
+.cal-day.today span { background: var(--fg); color: var(--bg); }
+body { touch-action: pan-y; }
+.track { display: flex; width: 100%; transition: transform 0.3s ease; will-change: transform; }
+.view { flex: 0 0 100%; min-width: 0; box-sizing: border-box; padding: 16px; }
+.tl { margin-top: 0; padding: 4px 12px 12px; background: transparent; }
+.tl-row { display: grid; grid-template-columns: 28px repeat(6, 1fr); gap: 3px; align-items: center; margin-bottom: 3px; }
+.tl-lab { font-size: 12px; opacity: 0.6; text-align: right; padding-right: 6px; font-variant-numeric: tabular-nums; }
+.tl-min { font-size: 11px; opacity: 0.6; text-align: center; padding-bottom: 2px; font-variant-numeric: tabular-nums; }
+.tl-cell { height: 22px; border-radius: 999px; background: rgba(120, 120, 128, 0.18); }
+.tl-cell { touch-action: pan-y; cursor: pointer; }
+.tl-cell { display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tl-cell.on { background: var(--bc, var(--fg)); }
+.tl-cell.on.rng::after { content: attr(data-t); color: var(--bt, var(--bg)); }
+.tl-cell.future { background: transparent; box-shadow: inset 0 0 0 2px var(--bc, rgba(120, 120, 128, 0.3)); }
+.tl-cell.future.on.rng::after { color: var(--bc, var(--fg)); }
+.tl-cell.on.rng, .tl-cell.future.on.rng { background: var(--fg); box-shadow: none; }
+.tl-cell.on.rng::after, .tl-cell.future.on.rng::after { color: var(--bg); }
+.tl { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.cats { display: flex; flex-direction: column; gap: 8px; margin-top: 0; }
+.cat { padding: 12px 20px; text-align: left; border: 0; border-radius: 999px; background: rgba(120, 120, 128, 0.12); color: var(--fg); display: flex; align-items: center; font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.cat::before { content: ''; flex: 0 0 auto; width: 16px; height: 16px; margin-right: 12px; border-radius: 50%; background: var(--c); }
+.modal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, 0.3); opacity: 0; pointer-events: none; transition: opacity 0.3s ease; touch-action: none; }
+.modal.open { opacity: 1; pointer-events: auto; }
+.sheet { width: 100%; max-width: 520px; box-sizing: border-box; padding: 12px 24px calc(32px + env(safe-area-inset-bottom, 0px)); border-radius: 28px 28px 0 0; background: var(--bg); color: var(--fg); transform: translateY(100%); transition: transform 0.26s cubic-bezier(0.4, 0, 1, 1); will-change: transform; backface-visibility: hidden; }
+.modal.open .sheet { transform: translateY(0); transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1); }
+.modal.tall .sheet { min-height: 50vh; }
+.grab { width: 40px; height: 5px; border-radius: 999px; background: rgba(120, 120, 128, 0.35); margin: 0 auto 20px; }
+#sheetTime { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#sheetDur { margin-top: 6px; opacity: 0.6; font-size: 15px; }
+.cat-row { display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 3px; border-radius: 999px; background: rgba(120, 120, 128, 0.12); }
+.cat-row.tl-only, .cat-row.tl-only + .todo-list { display: none; }
+.cat-row .cat { flex: 1; min-height: 34px; padding: 0 12px 0 16px; background: transparent; pointer-events: none; cursor: default; }
+.add { flex: 0 0 auto; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: #fff; color: #1a1a1a; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.add svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+#sheetAdd { display: none; }
+.modal.add-mode #sheetAdd { display: block; }
+.modal.add-mode #sheetTime, .modal.add-mode #sheetDur, .modal.menu-mode #sheetTime, .modal.menu-mode #sheetDur, .modal.date-mode #sheetTime, .modal.date-mode #sheetDur { display: none; }
+#sheetMenu, #sheetDate { display: none; }
+.modal.menu-mode #sheetMenu { display: flex; flex-direction: column; gap: 8px; }
+.modal.date-mode #sheetDate { display: block; }
+.menu-item { width: 100%; height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 16px; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 14px; }
+.menu-item .ico { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; background: rgba(120, 120, 128, 0.3); display: flex; align-items: center; justify-content: center; }
+.menu-item .ico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.menu-item.danger { color: #e5484d; }
+#sheetScope { display: none; }
+.modal.scope-mode #sheetScope { display: block; }
+.modal.scope-mode #sheetTime, .modal.scope-mode #sheetDur, .modal.scope-mode #sheetCats, .modal.scope-mode #sheetActions { display: none; }
+.scope-btns { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
+.scope-btns .act { flex: none; }
+.modal.one-mode #optRep { display: none; }
+#sheetConfirm { display: none; }
+.modal.confirm-mode #sheetConfirm { display: block; }
+.modal.confirm-mode #sheetTime, .modal.confirm-mode #sheetDur, .modal.confirm-mode #sheetActions { display: none; }
+.confirm-msg { padding: 12px 0 4px; font-size: 18px; font-weight: 600; text-align: center; white-space: pre-line; line-height: 1.4; }
+.confirm-btns { display: flex; gap: 8px; margin-top: 20px; }
+.act.danger { background: #e5484d; color: #fff; }
+#sheetTime, #sheetDur { display: none; }
+#sheetCats { display: flex; gap: 8px; margin-top: 20px; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+#sheetCats::-webkit-scrollbar { display: none; }
+#sheetCats .cat { flex: 0 0 auto; cursor: pointer; }
+#sheetCats .cat.on { box-shadow: inset 0 0 0 2px var(--fg); }
+.modal.add-mode #sheetCats, .modal.menu-mode #sheetCats, .modal.date-mode #sheetCats, .modal.confirm-mode #sheetCats { display: none; }
+#sheetActions { display: flex; gap: 8px; margin-top: 20px; }
+.modal.add-mode #sheetActions, .modal.menu-mode #sheetActions, .modal.date-mode #sheetActions { display: none; }
+.act { flex: 1; height: 48px; padding: 0; border: 0; border-radius: 999px; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.act.ok { background: var(--fg); color: var(--bg); }
+.act.cancel { background: rgba(120, 120, 128, 0.14); color: var(--fg); }
+#todoDate { display: block; width: 100%; box-sizing: border-box; height: 48px; padding: 0 20px; border: 0; border-radius: 999px; background: rgba(120, 120, 128, 0.14); color: var(--fg); color-scheme: light dark; font: inherit; font-size: 16px; outline: none; }
+.menu-item.arc-only, .menu-item.tmr-only { display: none; }
+.modal.can-tmr .menu-item.tmr-only { display: flex; }
+.modal.arc .menu-item.arc-only { display: flex; }
+.modal.arc #sheetMenu .menu-item:not(.arc-only) { display: none; }
+.modal.arc-edit #optTime, .modal.arc-edit #optRep { display: none; }
+.ar-item { cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.lbl { display: block; font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+#todoTitle { width: 100%; box-sizing: border-box; height: 48px; padding: 0 20px; border: 0; border-radius: 999px; background: rgba(120, 120, 128, 0.14); color: var(--fg); font: inherit; font-size: 16px; outline: none; -webkit-user-select: text; user-select: text; }
+#todoMemo { width: 100%; box-sizing: border-box; min-height: 96px; max-height: 30vh; padding: 14px 20px; border: 0; border-radius: 24px; background: rgba(120, 120, 128, 0.14); color: var(--fg); font: inherit; font-size: 16px; line-height: 1.4; outline: none; resize: none; display: block; -webkit-user-select: text; user-select: text; }
+.lbl.memo-lbl { margin-top: 16px; }
+.opt { margin-top: 16px; }
+.opt-head { display: flex; align-items: center; justify-content: space-between; }
+.opt-head .lbl { margin: 0; }
+.opt-body { display: none; margin-top: 10px; }
+.opt.on .opt-body { display: block; }
+.sw { position: relative; flex: 0 0 auto; width: 43px; height: 25px; padding: 0; border: 0; border-radius: 999px; background: rgba(120, 120, 128, 0.3); cursor: pointer; transition: background 0.2s; }
+.sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 21px; height: 21px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform 0.2s; }
+.opt.on .sw { background: var(--fg); }
+.opt.on .sw::after { transform: translateX(18px); }
+.time-row { display: flex; align-items: center; gap: 10px; }
+.time-row .tin { flex: 1; min-width: 0; box-sizing: border-box; height: 48px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(120, 120, 128, 0.14); color: var(--fg); font: inherit; font-size: 16px; text-align: center; font-variant-numeric: tabular-nums; outline: none; -webkit-user-select: text; user-select: text; }
+.time-row .tin.bad { color: #e5484d; }
+.todo-time.bad { color: #e5484d; opacity: 1; }
+.time-row .dash { flex: 0 0 auto; opacity: 0.6; }
+.todo-time { margin-top: 2px; font-size: 13px; line-height: 1.4; opacity: 0.6; font-variant-numeric: tabular-nums; }
+.wd-row { display: flex; justify-content: space-between; gap: 6px; }
+.wd { flex: 1; min-width: 0; height: 40px; padding: 0; border: 0; border-radius: 999px; background: rgba(120, 120, 128, 0.14); color: var(--fg); font: inherit; font-size: 14px; cursor: pointer; }
+.wd.on { background: var(--fg); color: var(--bg); }
+.rep-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.rep-lbl { flex: 0 0 auto; font-size: 14px; opacity: 0.6; padding-left: 4px; }
+#todoRepEnd { flex: 1; min-width: 0; box-sizing: border-box; height: 48px; padding: 0 20px; border: 0; border-radius: 999px; background: rgba(120, 120, 128, 0.14); color: var(--fg); color-scheme: light dark; font: inherit; font-size: 16px; outline: none; }
+.modal.add-mode .sheet { max-height: 92vh; overflow-y: auto; touch-action: pan-y; }
+.todo-memo { margin-top: 2px; font-size: 13px; line-height: 1.4; opacity: 0.6; white-space: pre-wrap; }
+.save { width: 100%; height: 48px; margin-top: 16px; border: 0; border-radius: 999px; background: var(--fg); color: var(--bg); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.todo-list { display: flex; flex-direction: column; gap: 4px; padding: 0 8px 4px 20px; }
+.todo-list:empty { display: none; }
+.move-all { display: flex; justify-content: flex-end; margin-top: 12px; padding: 0 8px; }
+.move-all[hidden] { display: none; }
+.move-all button { border: 0; background: transparent; color: var(--fg); opacity: 0.6; font: inherit; font-size: 13px; padding: 8px; cursor: pointer; }
+.todo-item { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; font-size: 15px; line-height: 24px; }
+.todo-item { cursor: pointer; }
+.todo-item span { flex: 1; min-width: 0; line-height: 24px; overflow-wrap: anywhere; }
+.chk { flex: 0 0 auto; width: 18px; height: 18px; margin-top: 3px; padding: 0; border: 2px solid var(--c); border-radius: 50%; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.chk svg { width: 11px; height: 11px; fill: none; stroke: var(--t); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.todo-item.done .chk { background: var(--c); }
+.todo-item.done .chk svg { opacity: 1; }
+.todo-item > span { transition: opacity 0.3s; }
+.todo-item.done > span { opacity: 0.5; }
+.todo-item.done .todo-title { text-decoration: line-through; }
+.sb { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-radius: 999px; background: rgba(120, 120, 128, 0.14); }
+.sb svg { flex: 0 0 auto; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; opacity: 0.6; }
+.sb input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 16px; outline: none; -webkit-user-select: text; user-select: text; }
+.sb input::placeholder { color: var(--fg); opacity: 0.5; }
+.sb input::-webkit-search-cancel-button { display: none; }
+.sr-list { margin-top: 8px; }
+.sr-item { padding: 12px 8px; }
+.sr-title { font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.sr-item.done .sr-title { text-decoration: line-through; opacity: 0.5; }
+.sr-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 13px; opacity: 0.6; font-variant-numeric: tabular-nums; }
+.sr-dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: var(--c, rgba(120, 120, 128, 0.5)); }
+.sr-empty { padding: 28px 0; text-align: center; font-size: 15px; opacity: 0.5; }
+.pill { flex: 1; min-width: 0; height: 48px; padding: 0 20px; border: 0; border-radius: 999px; background: rgba(120, 120, 128, 0.14); color: var(--fg); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+.pill.empty { opacity: 0.5; }
+.mc { margin-top: 10px; }
+.mc[hidden] { display: none; }
+.mc .cal-head { padding: 0; }
+.mc-title { font-size: 16px; font-weight: 600; }
+.mc .cal-dow { margin-top: 4px; }
+.mc .cal-grid { grid-template-rows: repeat(6, 38px); }
+.mc .cal-day span { width: 32px; height: 32px; }
+.mc .cal-day.sel span { background: rgba(120, 120, 128, 0.3); box-shadow: inset 0 0 0 2px var(--fg); }
+.mc .cal-day.sel.today span { background: var(--fg); }
+.mc .cal-day.dis { opacity: 0.25; pointer-events: none; }
+.vt { padding: 4px 8px 0; font-size: 24px; font-weight: 700; }
+.ar-list { margin-top: 8px; }
+#detail { position: fixed; inset: 0; z-index: 40; box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); background: var(--bg); color: var(--fg); transform: translateX(100%); transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1); will-change: transform; }
+#detail.open { transform: translateX(0); }
+#detail:not(.open) { pointer-events: none; }
+.dt-head { position: relative; display: flex; align-items: center; justify-content: center; height: 52px; }
+.dt-head button { position: absolute; left: 8px; top: 8px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--fg); font-size: 26px; line-height: 1; cursor: pointer; }
+.dt-title { font-size: 17px; font-weight: 600; }
+.shot-wrap { padding: 8px 16px 24px; display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+.shot-img { display: block; width: 100%; height: auto; border-radius: 14px; background: rgba(120, 120, 128, 0.12); -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+.shot-hint { font-size: 13px; opacity: 0.6; text-align: center; min-height: 18px; }
+.set-list { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.set-item { width: 100%; height: 52px; padding: 0 8px; border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 16px; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 14px; }
+.set-item .ico { flex: 0 0 auto; width: 32px; height: 32px; border-radius: 50%; background: rgba(120, 120, 128, 0.3); display: flex; align-items: center; justify-content: center; }
+.set-item .ico svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ar-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 8px; font-size: 15px; line-height: 24px; }
+.ar-chk { flex: 0 0 auto; box-sizing: border-box; width: 18px; height: 18px; margin-top: 3px; border: 2px solid var(--c, rgba(120, 120, 128, 0.5)); border-radius: 50%; pointer-events: none; }
+.ar-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ar-memo { margin-top: 2px; font-size: 13px; line-height: 1.4; opacity: 0.6; white-space: pre-wrap; }
+.ar-empty { padding: 28px 0; text-align: center; font-size: 15px; opacity: 0.5; }
+.todo-item { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.todo-item.dragging { position: relative; z-index: 5; margin: 0 -10px; padding-left: 10px; padding-right: 10px; border-radius: 14px; background: var(--bg); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22); transition: none; }
+
+.sy-wrap { padding: 8px 16px 32px; }
+.sy-wrap .lbl { margin: 18px 0 8px; }
+.sy-wrap .lbl:first-child { margin-top: 0; }
+.sy-in { width: 100%; box-sizing: border-box; height: 48px; padding: 0 20px; border: 0; border-radius: 999px; background: rgba(120, 120, 128, 0.14); color: var(--fg); font: inherit; font-size: 16px; outline: none; -webkit-user-select: text; user-select: text; }
+.sy-in::placeholder { color: var(--fg); opacity: 0.4; }
+.sy-row { display: flex; align-items: center; justify-content: space-between; margin-top: 22px; }
+.sy-row .lbl { margin: 0; }
+.sy-sw { position: relative; flex: 0 0 auto; width: 43px; height: 25px; padding: 0; border: 0; border-radius: 999px; background: rgba(120, 120, 128, 0.3); cursor: pointer; transition: background 0.2s; }
+.sy-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 21px; height: 21px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform 0.2s; }
+.sy-sw.on { background: var(--fg); }
+.sy-sw.on::after { transform: translateX(18px); }
+.sy-status { margin-top: 14px; font-size: 13px; line-height: 1.5; opacity: 0.6; text-align: center; min-height: 40px; white-space: pre-line; }
+.sy-status.err { color: #e5484d; opacity: 1; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="track" id="track">
+  <div class="view active" id="view0">
+  <section class="cal">
+    <div class="cal-head">
+      <button class="cal-prev" aria-label="이전 달">‹</button>
+      <div class="cal-title"></div>
+      <button class="cal-next" aria-label="다음 달">›</button>
+    </div>
+    <div class="cal-body"><div class="cal-dow"><div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div></div>
+    <div class="cal-grid" id="calGrid"></div>
+    </div>
+  </section>
+    <div class="cats" id="cats">
+      <div class="cat-row"><button class="cat" style="--c:#A2684F;--t:#29100C">일정</button><button class="add" aria-label="추가"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <div class="cat-row"><button class="cat" style="--c:#363659;--t:#E5E3DA">교통</button><button class="add" aria-label="추가"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <div class="cat-row"><button class="cat" style="--c:#B59F4C;--t:#29100C">집중</button><button class="add" aria-label="추가"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <div class="cat-row"><button class="cat" style="--c:#6E4998;--t:#E5E3DA">할일</button><button class="add" aria-label="추가"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <div class="cat-row tl-only"><button class="cat" style="--c:#566859;--t:#E5E3DA">운동</button><button class="add" aria-label="추가"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <div class="cat-row tl-only"><button class="cat" style="--c:#5F7488;--t:#E5E3DA">여가</button><button class="add" aria-label="추가"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <div class="cat-row tl-only"><button class="cat" style="--c:#757575;--t:#29100C">잠</button><button class="add" aria-label="추가"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    </div>
+  </div>
+  <div class="view" id="view1">
+    <div class="cal-head">
+      <button class="cal-prev" aria-label="이전 달">‹</button>
+      <div class="cal-title"></div>
+      <button class="cal-next" aria-label="다음 달">›</button>
+    </div>
+    <div class="tl" id="timeline"></div>
+  </div>
+  <div class="view" id="view2">
+    <div class="sb"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="searchInput" type="search" placeholder="검색" autocomplete="off" enterkeyhint="search"></div>
+  </div>
+  <div class="view" id="view3"><div class="vt">보관함</div><div class="ar-list" id="archiveList"></div></div>
+  <div class="view" id="view4"><div class="vt">설정</div>
+    <div class="set-list">
+      <button type="button" class="set-item" id="setImage"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></span>이미지로 저장</button>
+      <button type="button" class="set-item" id="setSync"><span class="ico"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 00-14-4.5L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0014 4.5L20 15"/><path d="M20 20v-5h-5"/></svg></span>동기화</button>
+    </div>
+  </div>
+  </div>
+</div>
+<div class="modal" id="modal">
+  <div class="sheet">
+    <div class="grab"></div>
+    <div id="sheetTime"></div>
+    <div id="sheetDur"></div>
+    <div id="sheetCats"></div>
+    <div id="sheetActions">
+      <button type="button" class="act ok" id="rangeOk">확인</button>
+      <button type="button" class="act cancel" id="rangeCancel">취소</button>
+    </div>
+    <div id="sheetScope">
+      <div class="confirm-msg" id="scopeMsg">반복 투두예요</div>
+      <div class="scope-btns">
+        <button type="button" class="act ok" id="scopeOne"></button>
+        <button type="button" class="act ok" id="scopeAll"></button>
+        <button type="button" class="act cancel" id="scopeCancel">취소</button>
+      </div>
+    </div>
+    <div id="sheetConfirm">
+      <div class="confirm-msg">정말 삭제할까요?</div>
+      <div class="confirm-btns">
+        <button type="button" class="act danger" id="delOk">삭제</button>
+        <button type="button" class="act cancel" id="delCancel">취소</button>
+      </div>
+    </div>
+    <div id="sheetMenu">
+      <button type="button" class="menu-item" id="menuEdit"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></span>투두 수정</button>
+      <button type="button" class="menu-item danger" id="menuDelete"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></span>투두 삭제</button>
+      <button type="button" class="menu-item" id="menuMove"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>날짜 변경</button>
+      <button type="button" class="menu-item tmr-only" id="menuTomorrow"><span class="ico"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>내일로 이동</button>
+      <button type="button" class="menu-item" id="menuArchive"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></svg></span>보관함으로 이동</button>
+      <button type="button" class="menu-item arc-only" id="menuArcToday"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></svg></span>오늘 하기</button>
+      <button type="button" class="menu-item arc-only" id="menuArcMove"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>날짜 이동</button>
+      <button type="button" class="menu-item arc-only" id="menuArcEdit"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></span>보관함 투두 수정</button>
+      <button type="button" class="menu-item danger arc-only" id="menuArcDelete"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></span>보관함 투두 삭제</button>
+    </div>
+    <div id="sheetDate">
+      <label class="lbl" for="todoDate">날짜 변경</label>
+      <input id="todoDate" type="hidden"><div id="dateCal" class="mc"></div>
+      <button class="save" id="dateSave">변경</button>
+    </div>
+    <div id="sheetAdd">
+      <label class="lbl" for="todoTitle">투두제목</label>
+      <input id="todoTitle" type="text" autocomplete="off" enterkeyhint="done">
+      <div class="opt" id="optMemo">
+        <div class="opt-head"><span class="lbl">투두메모</span><button type="button" class="sw" role="switch" aria-checked="false" aria-label="투두메모"></button></div>
+        <div class="opt-body"><textarea id="todoMemo" autocomplete="off" rows="3"></textarea></div>
+      </div>
+      <div class="opt" id="optTime">
+        <div class="opt-head"><span class="lbl">투두시간</span><button type="button" class="sw" role="switch" aria-checked="false" aria-label="투두시간"></button></div>
+        <div class="opt-body">
+      <div class="time-row">
+        <input id="todoStart" class="tin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="00:00" autocomplete="off" aria-label="시작 시간">
+        <span class="dash">-</span>
+        <input id="todoEnd" class="tin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="00:00" autocomplete="off" aria-label="종료 시간">
+      </div>
+        </div>
+      </div>
+      <div class="opt" id="optRep">
+        <div class="opt-head"><span class="lbl">투두반복</span><button type="button" class="sw" role="switch" aria-checked="false" aria-label="투두반복"></button></div>
+        <div class="opt-body">
+      <div class="wd-row">
+        <button type="button" class="wd" data-d="0">일</button><button type="button" class="wd" data-d="1">월</button><button type="button" class="wd" data-d="2">화</button><button type="button" class="wd" data-d="3">수</button><button type="button" class="wd" data-d="4">목</button><button type="button" class="wd" data-d="5">금</button><button type="button" class="wd" data-d="6">토</button>
+      </div>
+      <div class="rep-row"><span class="rep-lbl">반복일</span><button type="button" id="repPill" class="pill empty">날짜 선택</button><input id="todoRepEnd" type="hidden"></div>
+      <div id="repCal" class="mc" hidden></div>
+        </div>
+      </div>
+      <button class="save" id="todoSave">저장</button>
+    </div>
+  </div>
+</div>
+<div id="detail" aria-hidden="true">
+  <div class="dt-head"><button type="button" id="detailBack" aria-label="뒤로">‹</button><div class="dt-title" id="detailTitle"></div></div>
+  <div class="dt-body" id="detailBody"></div>
+</div>
+<nav class="nav" id="nav">
+  <button class="active" aria-label="투두"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></svg></button>
+  <button aria-label="시간"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
+  <button aria-label="검색"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+  <button aria-label="보관함"><svg viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></svg></button>
+  <button aria-label="설정"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+</nav>
+<script>
+(function () {
+  var today = new Date();
+  var y = today.getFullYear(), m = today.getMonth();
+  var sel = new Date(y, m, today.getDate());
+  var grid = document.getElementById('calGrid');
+  var HOL = {};
+  ['2025-01-01','2025-01-27','2025-01-28','2025-01-29','2025-01-30','2025-03-01','2025-03-03','2025-05-05','2025-05-06','2025-06-03','2025-06-06','2025-08-15','2025-10-03','2025-10-05','2025-10-06','2025-10-07','2025-10-08','2025-10-09','2025-12-25',
+   '2026-01-01','2026-02-16','2026-02-17','2026-02-18','2026-03-01','2026-03-02','2026-05-05','2026-05-24','2026-05-25','2026-06-03','2026-06-06','2026-08-15','2026-08-17','2026-09-24','2026-09-25','2026-09-26','2026-10-03','2026-10-05','2026-10-09','2026-12-25',
+   '2027-01-01','2027-02-06','2027-02-07','2027-02-08','2027-02-09','2027-03-01','2027-05-05','2027-05-13','2027-06-06','2027-08-15','2027-08-16','2027-09-14','2027-09-15','2027-09-16','2027-10-03','2027-10-04','2027-10-09','2027-10-11','2027-12-25','2027-12-27',
+   '2028-01-01','2028-01-25','2028-01-26','2028-01-27','2028-03-01','2028-04-12','2028-05-02','2028-05-05','2028-06-06','2028-08-15','2028-10-02','2028-10-03','2028-10-04','2028-10-05','2028-10-09','2028-12-25'
+  ].forEach(function (s) { HOL[s] = 1; });
+  window.CAL_HOL = HOL;
+  function hkey(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function same(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
+  function pad(n, w) { return String(n).padStart(w, '0'); }
+  function shift(dir) {
+    var nm = m + dir, ny = y;
+    if (nm < 0) { nm = 11; ny--; } else if (nm > 11) { nm = 0; ny++; }
+    sel = new Date(ny, nm, 1);
+    y = ny; m = nm;
+    render();
+  }
+  function render() {
+    var ttl = pad(sel.getFullYear(), 4) + '년 ' + pad(sel.getMonth() + 1, 2) + '월 ' + pad(sel.getDate(), 2) + '일';
+    document.querySelectorAll('.cal-title').forEach(function (el) { el.textContent = ttl; });
+    window.selKey = hkey(sel);
+    document.dispatchEvent(new Event('daychange'));
+    var first = new Date(y, m, 1);
+    var start = new Date(y, m, 1 - first.getDay());
+    var html = '';
+    for (var i = 0; i < 42; i++) {
+      var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      var c = 'cal-day' + (d.getMonth() !== m ? ' out' : '') + (same(d, today) ? ' today' : '') + (same(d, sel) ? ' sel' : '') + ((d.getDay() === 0 || HOL[hkey(d)]) ? ' red' : (d.getDay() === 6 ? ' blue' : ''));
+      html += '<button class="' + c + '" data-t="' + d.getTime() + '"><span>' + d.getDate() + '<i class="cal-badge"></i></span></button>';
+    }
+    grid.innerHTML = html;
+  }
+  document.querySelectorAll('.cal-title').forEach(function (el) {
+    el.addEventListener('click', function () {
+      sel = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      y = sel.getFullYear(); m = sel.getMonth();
+      render();
+    });
+  });
+  grid.addEventListener('click', function (e) {
+    var b = e.target.closest('.cal-day');
+    if (!b) return;
+    sel = new Date(Number(b.dataset.t));
+    if (sel.getMonth() !== m) { y = sel.getFullYear(); m = sel.getMonth(); }
+    render();
+  });
+  document.querySelectorAll('.cal-prev').forEach(function (el) { el.addEventListener('click', function () { shift(-1); }); });
+  document.querySelectorAll('.cal-next').forEach(function (el) { el.addEventListener('click', function () { shift(1); }); });
+  render();
+})();
+</script>
+<script>
+document.querySelectorAll('#nav button').forEach(function (b) {
+  b.addEventListener('click', function () {
+    document.querySelectorAll('#nav button').forEach(function (x) { x.classList.remove('active'); });
+    b.classList.add('active');
+    goTab(Array.prototype.indexOf.call(b.parentNode.children, b));
+  });
+});
+</script>
+<script>
+var tlSel = new Array(144).fill(false), tcat = {};
+var tlDrag = null;
+var curKey = null, loadSeq = 0, dayData = {};
+var store = (function () {
+  var ready = null, ref = null, cache = null, ver = 0;
+  function init() {
+    if (!ready) {
+      var work = (async function () {
+        try {
+          if (window.claude && claude.use) {
+            var u = await claude.use('user'), d = await claude.use('db');
+            if (u && d) { var uid = await u.id(); if (uid) ref = d.collection('data/users/' + uid); }
+          }
+        } catch (e) {}
+      })();
+      ready = Promise.race([work, new Promise(function (r) { setTimeout(r, 4000); })]);
+    }
+    return ready;
+  }
+  async function load(key) {
+    await init();
+    if (ref) { try { var s = await ref.doc('day-' + key).get(); return s.exists ? (s.data() || {}) : {}; } catch (e) {} }
+    try { return JSON.parse(localStorage.getItem('day-' + key) || '{}'); } catch (e) { return {}; }
+  }
+  async function save(key, val) {
+    ver++; cache = null;
+    await init();
+    if (ref) { try { await ref.doc('day-' + key).set(val); return; } catch (e) {} }
+    try { localStorage.setItem('day-' + key, JSON.stringify(val)); } catch (e) {}
+  }
+  async function all() {
+    await init();
+    if (cache) return cache;
+    var v = ver, out = [];
+    if (ref) {
+      try {
+        var s = await ref.get();
+        s.docs.forEach(function (d) { if (d.id.indexOf('day-') === 0) out.push({ key: d.id.slice(4), data: d.data() || {} }); });
+        if (v === ver) cache = out;
+        return out;
+      } catch (e) { out = []; }
+    }
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('day-') === 0) { try { out.push({ key: k.slice(4), data: JSON.parse(localStorage.getItem(k) || '{}') }); } catch (e) {} }
+      }
+    } catch (e) {}
+    if (v === ver) cache = out;
+    return out;
+  }
+  return { load: load, save: save, all: all };
+})();
+var badgeSeq = 0;
+async function refreshBadges() {
+  var my = ++badgeSeq, days = await store.all();
+  if (my !== badgeSeq) return;
+  var cnt = {};
+  days.forEach(function (d) {
+    var n = (d.data.todos || []).filter(function (t) { return !t.done; }).length;
+    if (n) cnt[d.key] = n;
+  });
+  document.querySelectorAll('#calGrid .cal-day').forEach(function (b) {
+    var dt = new Date(Number(b.dataset.t));
+    var k = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+    var bd = b.querySelector('.cal-badge');
+    if (bd) bd.textContent = cnt[k] ? String(Math.min(cnt[k], 99)) : '';
+  });
+}
+(function () {
+  var rawSave = store.save;
+  store.save = async function (k, v) { await rawSave(k, v); refreshBadges(); };
+})();
+document.addEventListener('daychange', refreshBadges);
+refreshBadges();
+(function () {
+  var inp = document.getElementById('searchInput');
+  var list = document.createElement('div');
+  list.className = 'sr-list';
+  inp.closest('.sb').after(list);
+  var seq = 0;
+  async function run() {
+    var q = inp.value.trim().toLowerCase(), my = ++seq;
+    if (!q) { list.textContent = ''; return; }
+    var days = await store.all();
+    if (my !== seq) return;
+    var hits = [];
+    days.forEach(function (d) {
+      (d.data.todos || []).forEach(function (t) {
+        if (String(t.title || '').toLowerCase().indexOf(q) >= 0) hits.push({ key: d.key, t: t });
+      });
+    });
+    var arc = (await store.load('archive')) || {};
+    if (my !== seq) return;
+    var arcHits = [];
+    (arc.items || []).forEach(function (t) {
+      if (String(t.title || '').toLowerCase().indexOf(q) >= 0) arcHits.push({ key: '보관함', t: t, arc: true });
+    });
+    hits.sort(function (a, b) { return a.key < b.key ? 1 : a.key > b.key ? -1 : 0; });
+    hits = hits.concat(arcHits);
+    list.textContent = '';
+    if (!hits.length) {
+      var em = document.createElement('div');
+      em.className = 'sr-empty';
+      em.textContent = '검색 결과가 없어요';
+      list.appendChild(em);
+      return;
+    }
+    hits.forEach(function (h) {
+      var it = document.createElement('div');
+      it.className = 'sr-item' + (h.t.done ? ' done' : '');
+      var ti = document.createElement('div');
+      ti.className = 'sr-title';
+      ti.textContent = h.t.title;
+      var me = document.createElement('div');
+      me.className = 'sr-meta';
+      var dot = document.createElement('span');
+      dot.className = 'sr-dot';
+      var cc = h.t.cat ? catColor(h.t.cat) : null;
+      if (cc && cc.c) dot.style.setProperty('--c', cc.c);
+      var tx = document.createElement('span');
+      tx.textContent = (h.arc ? '보관함' : h.key.replace(/-/g, '.')) + ' · ' + (h.t.catName || '');
+      me.appendChild(dot);
+      me.appendChild(tx);
+      it.appendChild(ti);
+      it.appendChild(me);
+      list.appendChild(it);
+    });
+  }
+  inp.addEventListener('input', function () { if (!inp.value.trim()) { seq++; list.textContent = ''; } });
+  inp.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    inp.blur();
+    setTimeout(run, 0);
+  });
+})();
+(function () {
+  var modal = document.getElementById('modal');
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function hk(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function mk(input, host, opt) {
+    var vy = 0, vm = 0;
+    host.innerHTML = '<div class="cal-head"><button type="button" class="mp" aria-label="이전 달">‹</button><div class="mc-title"></div><button type="button" class="mn" aria-label="다음 달">›</button></div>' +
+      '<div class="cal-dow"><div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div></div><div class="cal-grid"></div>';
+    var title = host.querySelector('.mc-title'), grid = host.querySelector('.cal-grid');
+    function draw() {
+      title.textContent = vy + '년 ' + pad(vm + 1) + '월';
+      var start = new Date(vy, vm, 1 - new Date(vy, vm, 1).getDay());
+      var today = hk(new Date()), min = input.min || '', val = input.value || '', HOL = window.CAL_HOL || {}, html = '';
+      for (var i = 0; i < 42; i++) {
+        var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), k = hk(d);
+        var c = 'cal-day' + (d.getMonth() !== vm ? ' out' : '') + (k === today ? ' today' : '') + (k === val ? ' sel' : '') + ((d.getDay() === 0 || HOL[k]) ? ' red' : (d.getDay() === 6 ? ' blue' : '')) + (min && k < min ? ' dis' : '');
+        html += '<button type="button" class="' + c + '" data-k="' + k + '"><span>' + d.getDate() + '</span></button>';
+      }
+      grid.innerHTML = html;
+    }
+    function show() {
+      var p = (input.value || input.min || hk(new Date())).split('-');
+      vy = +p[0]; vm = +p[1] - 1;
+      draw();
+    }
+    host.addEventListener('click', function (e) {
+      var b = e.target.closest('.cal-day');
+      if (b) {
+        var k = b.dataset.k;
+        input.value = (opt.clearable && input.value === k) ? '' : k;
+        var p = k.split('-');
+        vy = +p[0]; vm = +p[1] - 1;
+        draw();
+        if (opt.onPick) opt.onPick();
+        return;
+      }
+      var dir = e.target.closest('.mp') ? -1 : (e.target.closest('.mn') ? 1 : 0);
+      if (!dir) return;
+      vm += dir;
+      if (vm < 0) { vm = 11; vy--; } else if (vm > 11) { vm = 0; vy++; }
+      draw();
+    });
+    return { show: show };
+  }
+  var dateIn = document.getElementById('todoDate'), repIn = document.getElementById('todoRepEnd');
+  var repCal = document.getElementById('repCal'), pill = document.getElementById('repPill');
+  function syncPill() {
+    var v = repIn.value;
+    pill.textContent = v ? v.replace(/-/g, '.') : '날짜 선택';
+    pill.classList.toggle('empty', !v);
+  }
+  var dp = mk(dateIn, document.getElementById('dateCal'), {});
+  var rp = mk(repIn, repCal, { clearable: true, onPick: function () { syncPill(); repCal.hidden = true; } });
+  pill.addEventListener('click', function () {
+    if (repCal.hidden) {
+      rp.show();
+      repCal.hidden = false;
+      if (repCal.scrollIntoView) repCal.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    } else repCal.hidden = true;
+  });
+  new MutationObserver(function () {
+    dp.show(); rp.show(); syncPill();
+    repCal.hidden = true;
+  }).observe(modal, { attributes: true, attributeFilter: ['class'] });
+})();
+(function () {
+  var timer = null, st = null, drag = null, suppressUntil = 0;
+  function modalOpen() { return document.getElementById('modal').classList.contains('open'); }
+  function cancelT() { if (timer) { clearTimeout(timer); timer = null; } }
+  function place() {
+    var d = drag, it = d.it;
+    var top = d.y - d.off;
+    var c = top + d.h / 2, sib, r;
+    while ((sib = it.previousElementSibling)) {
+      r = sib.getBoundingClientRect();
+      if (c < r.top + r.height / 2) it.parentNode.insertBefore(it, sib); else break;
+    }
+    while ((sib = it.nextElementSibling) && !sib.classList.contains('done')) {
+      r = sib.getBoundingClientRect();
+      if (c > r.top + r.height / 2) sib.after(it); else break;
+    }
+    it.style.transform = 'none';
+    var lay = it.getBoundingClientRect().top;
+    it.style.transform = 'translateY(' + (top - lay) + 'px) scale(1.02)';
+  }
+  function begin(e, x, y) {
+    var it = e.target.closest && e.target.closest('.todo-item');
+    cancelT();
+    st = null;
+    if (!it || e.target.closest('.chk') || modalOpen() || it.classList.contains('done')) return;
+    st = { x: x, y: y };
+    timer = setTimeout(function () {
+      timer = null;
+      var r = it.getBoundingClientRect(), list = it.parentNode, lr = list.getBoundingClientRect();
+      var und = list.querySelectorAll('.todo-item:not(.done)'), lastR = und[und.length - 1].getBoundingClientRect();
+      drag = { it: it, list: list, off: st.y - r.top, h: r.height, lt: lr.top, lb: lastR.bottom, y: st.y };
+      window.todoDragging = true;
+      it.classList.add('dragging');
+      if (navigator.vibrate) navigator.vibrate(12);
+      place();
+    }, 400);
+  }
+  function move(x, y) {
+    if (drag) { drag.y = y; place(); return; }
+    if (st && (Math.abs(x - st.x) > 8 || Math.abs(y - st.y) > 8)) { cancelT(); st = null; }
+  }
+  function end() {
+    cancelT();
+    st = null;
+    if (!drag) return;
+    var d = drag;
+    drag = null;
+    window.todoDragging = false;
+    suppressUntil = Date.now() + 400;
+    d.it.classList.remove('dragging');
+    d.it.style.transform = '';
+    var row = d.list.previousElementSibling;
+    var key = row.dataset.cat, name = (row.querySelector('.cat').textContent || '').trim();
+    var ids = Array.prototype.map.call(d.list.querySelectorAll('.todo-item:not(.done)'), function (el) { return el.dataset.id; });
+    var todos = (dayData.todos || []).slice(), slots = [], byId = {};
+    todos.forEach(function (t, i) { if ((t.cat === key || t.cat === name) && !t.done) { slots.push(i); byId[t.id] = t; } });
+    var ordered = ids.map(function (id) { return byId[id]; }).filter(Boolean);
+    if (ordered.length === slots.length) {
+      slots.forEach(function (si, k) { todos[si] = ordered[k]; });
+      dayData = Object.assign({}, dayData, { todos: todos });
+      if (curKey) store.save(curKey, dayData);
+    }
+    renderTodos();
+  }
+  document.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 1) { cancelT(); st = null; return; }
+    begin(e, e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    var t = e.touches[0];
+    if (drag && e.cancelable) e.preventDefault();
+    move(t.clientX, t.clientY);
+  }, { passive: false });
+  function tEnd(e) {
+    if (drag && e.cancelable) e.preventDefault();
+    end();
+  }
+  document.addEventListener('touchend', tEnd, { passive: false });
+  document.addEventListener('touchcancel', tEnd, { passive: false });
+  document.addEventListener('mousedown', function (e) { if (e.button === 0) begin(e, e.clientX, e.clientY); });
+  document.addEventListener('mousemove', function (e) { move(e.clientX, e.clientY); });
+  document.addEventListener('mouseup', end);
+  document.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('.todo-item')) e.preventDefault(); });
+  document.addEventListener('click', function (e) {
+    if (Date.now() < suppressUntil) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+})();
+async function renderArchive() {
+  var box = document.getElementById('archiveList');
+  if (!box) return;
+  var data = (await store.load('archive')) || {};
+  var items = data.items || [];
+  window.archiveItems = items;
+  box.textContent = '';
+  if (!items.length) {
+    var em = document.createElement('div');
+    em.className = 'ar-empty';
+    em.textContent = '보관함이 비어 있어요';
+    box.appendChild(em);
+    return;
+  }
+  var rows = document.querySelectorAll('.cat-row');
+  items.forEach(function (t) {
+    var color = '';
+    rows.forEach(function (r) {
+      if (!color && (r.dataset.cat === t.cat || (r.querySelector('.cat').textContent || '').trim() === t.cat)) color = r.querySelector('.cat').style.getPropertyValue('--c').trim();
+    });
+    var it = document.createElement('div');
+    it.className = 'ar-item';
+    it.dataset.id = t.id;
+    var chk = document.createElement('span');
+    chk.className = 'ar-chk';
+    if (color) chk.style.setProperty('--c', color);
+    var body = document.createElement('div');
+    body.className = 'ar-body';
+    body.textContent = t.title;
+    if (t.memo) {
+      var mm = document.createElement('div');
+      mm.className = 'ar-memo';
+      mm.textContent = t.memo;
+      body.appendChild(mm);
+    }
+    it.appendChild(chk);
+    it.appendChild(body);
+    box.appendChild(it);
+  });
+}
+renderArchive();
+(function () {
+  var GAP = 20;
+  function fitCats() {
+    var days = document.querySelectorAll('#calGrid .cal-day span'), cats = document.getElementById('cats');
+    if (!days.length || !cats) return;
+    cats.style.marginTop = '0px';
+    var inherent = cats.getBoundingClientRect().top - days[days.length - 1].getBoundingClientRect().bottom;
+    cats.style.marginTop = Math.max(0, GAP - inherent) + 'px';
+  }
+  fitCats();
+  window.addEventListener('load', fitCats);
+  window.addEventListener('resize', fitCats);
+  window.addEventListener('orientationchange', function () { setTimeout(fitCats, 200); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitCats);
+})();
+function saveTime() {
+  if (!curKey) return;
+  var idx = [], tc = {};
+  tlSel.forEach(function (v, i) { if (v) { idx.push(i); if (tcat[i]) tc[i] = tcat[i]; } });
+  tcat = tc;
+  dayData = Object.assign({}, dayData, { time: idx, tcat: tc });
+  store.save(curKey, dayData);
+}
+var CAT_BY_NAME = { '일정': 'work', '교통': 'personal', '집중': 'study', '할일': 'exercise', '운동': 'workout', '여가': 'leisure', '잠': 'sleep' };
+function catColor(key) {
+  var r = document.querySelector('.cat-row[data-cat="' + key + '"] .cat');
+  return r ? { c: r.style.getPropertyValue('--c').trim(), t: r.style.getPropertyValue('--t').trim() } : null;
+}
+function cellStyle(i) {
+  var cc = tlSel[i] && tcat[i] ? catColor(tcat[i]) : null;
+  return cc ? ' style="--bc:' + cc.c + ';--bt:' + cc.t + '"' : '';
+}
+document.querySelectorAll('.cat-row').forEach(function (r, i) {
+  r.dataset.cat = CAT_BY_NAME[(r.querySelector('.cat').textContent || '').trim()] || ('c' + i);
+  var l = document.createElement('div');
+  l.className = 'todo-list';
+  l.style.setProperty('--c', r.querySelector('.cat').style.getPropertyValue('--c'));
+  l.style.setProperty('--t', r.querySelector('.cat').style.getPropertyValue('--t'));
+  r.after(l);
+});
+function dkey(off) {
+  var n = new Date();
+  n.setDate(n.getDate() + off);
+  return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+}
+(function () {
+  var host = null;
+  document.querySelectorAll('.cat-row').forEach(function (r) { if ((r.querySelector('.cat').textContent || '').trim() === '할일') host = r.nextElementSibling; });
+  var box = document.createElement('div');
+  box.className = 'move-all';
+  box.id = 'moveAll';
+  box.hidden = true;
+  var b = document.createElement('button');
+  b.type = 'button';
+  box.appendChild(b);
+  if (host) host.after(box);
+  b.addEventListener('click', function () {
+    var mv0 = (dayData.todos || []).filter(function (t) { return !t.done; });
+    if (!curKey || !mv0.length || !window.askConfirm) return;
+    window.askConfirm((curKey === dkey(0) ? '오늘' : '어제') + ' 투두 ' + mv0.length + '개를\n내일로 이동할까요?', '이동', runBulk);
+  });
+  async function runBulk() {
+    var src = curKey, all = dayData.todos || [];
+    var mv = all.filter(function (t) { return !t.done; });
+    if (!src || !mv.length) return;
+    var target = dkey(1);
+    if (src === target) return;
+    var data = (await store.load(target)) || {};
+    var todos = (data.todos || []).slice();
+    mv.forEach(function (t) {
+      var m = Object.assign({}, t);
+      if (todos.some(function (x) { return x.id === m.id; })) m.id = m.id + '-m' + Date.now().toString(36);
+      todos.push(m);
+    });
+    await store.save(target, Object.assign({}, data, { todos: todos }));
+    if (curKey === src) {
+      dayData = Object.assign({}, dayData, { todos: (dayData.todos || []).filter(function (t) { return t.done; }) });
+      store.save(src, dayData);
+      renderTodos();
+    }
+  }
+})();
+function updateMoveAll() {
+  var box = document.getElementById('moveAll');
+  if (!box) return;
+  var n = (dayData.todos || []).filter(function (t) { return !t.done; }).length;
+  var ok = n > 0 && (curKey === dkey(0) || curKey === dkey(-1));
+  box.hidden = !ok;
+  if (ok) box.firstChild.textContent = (curKey === dkey(0) ? '오늘' : '어제') + ' 미완료 할일 ' + n + '개 내일로 이동';
+}
+function flipRender() {
+  var before = {};
+  document.querySelectorAll('.todo-item').forEach(function (el) { before[el.dataset.id] = el.getBoundingClientRect().top; });
+  renderTodos();
+  var moved = [];
+  document.querySelectorAll('.todo-item').forEach(function (el) {
+    var o = before[el.dataset.id];
+    if (o === undefined) return;
+    var d = o - el.getBoundingClientRect().top;
+    if (!d) return;
+    el.style.transition = 'none';
+    el.style.transform = 'translateY(' + d + 'px)';
+    moved.push(el);
+  });
+  if (!moved.length) return;
+  moved[0].offsetWidth;
+  moved.forEach(function (el) {
+    el.style.transition = 'transform 0.45s cubic-bezier(0.32, 0.72, 0, 1)';
+    el.style.transform = '';
+  });
+  setTimeout(function () { moved.forEach(function (el) { el.style.transition = ''; }); }, 500);
+}
+function renderTodos() {
+  document.querySelectorAll('.cat-row').forEach(function (r) {
+    var l = r.nextElementSibling, key = r.dataset.cat, name = (r.querySelector('.cat').textContent || '').trim();
+    l.textContent = '';
+    var mine = (dayData.todos || []).filter(function (t) { return t.cat === key || t.cat === name; });
+    mine.filter(function (t) { return !t.done; }).concat(mine.filter(function (t) { return t.done; })).forEach(function (t) {
+      var it = document.createElement('div');
+      it.className = 'todo-item' + (t.done ? ' done' : '');
+      it.dataset.id = t.id;
+      var cb = document.createElement('button');
+      cb.className = 'chk';
+      cb.setAttribute('aria-label', '완료');
+      cb.addEventListener('click', function () {
+        var next = (dayData.todos || []).map(function (x) { return x.id === t.id ? Object.assign({}, x, { done: !x.done }) : x; });
+        dayData = Object.assign({}, dayData, { todos: next });
+        if (curKey) store.save(curKey, dayData);
+        flipRender();
+      });
+      var tx = document.createElement('span');
+      var tt = document.createElement('span');
+      tt.className = 'todo-title';
+      tt.textContent = t.title;
+      tx.appendChild(tt);
+      if (t.start || t.end) {
+        var tm = document.createElement('div');
+        tm.className = 'todo-time' + (t.start && t.end && t.end < t.start ? ' bad' : '');
+        tm.textContent = (t.start || '') + (t.end ? '-' + t.end : '');
+        tx.appendChild(tm);
+      }
+      if (t.memo) {
+        var mm = document.createElement('div');
+        mm.className = 'todo-memo';
+        mm.textContent = t.memo;
+        tx.appendChild(mm);
+      }
+      it.appendChild(cb);
+      it.appendChild(tx);
+      l.appendChild(it);
+    });
+  });
+  updateMoveAll();
+}
+async function loadDay() {
+  var key = window.selKey;
+  if (!key || key === curKey) return;
+  curKey = key;
+  var seq = ++loadSeq;
+  tlSel = new Array(144).fill(false);
+  tcat = {};
+  drawTimeline();
+  dayData = {};
+  renderTodos();
+  var d = await store.load(key);
+  if (seq !== loadSeq) return;
+  dayData = d || {};
+  var arr = new Array(144).fill(false);
+  (dayData.time || []).forEach(function (i) { if (i >= 0 && i < 144) arr[i] = true; });
+  tlSel = arr;
+  tcat = dayData.tcat || {};
+  drawTimeline();
+  renderTodos();
+}
+function drawTimeline() {
+  if (tlDrag) return;
+  var now = new Date(), nh = now.getHours(), ns = Math.floor(now.getMinutes() / 10);
+  var nowIdx = nh * 6 + ns;
+  var todayKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+  var selK = window.selKey || todayKey;
+  var futureFrom = selK < todayKey ? 144 : (selK > todayKey ? 0 : nowIdx + 1);
+  var html = '';
+  for (var h = 0; h < 24; h++) {
+    html += '<div class="tl-row"><div class="tl-lab">' + String(h).padStart(2, '0') + '</div>';
+    for (var s = 0; s < 6; s++) html += '<div class="tl-cell' + (h === nh && s === ns && selK === todayKey ? ' now' : '') + (h * 6 + s >= futureFrom ? ' future' : '') + (tlSel[h * 6 + s] ? ' on' : '') + '"' + cellStyle(h * 6 + s) + ' data-i="' + (h * 6 + s) + '" data-t="' + String(h).padStart(2, '0') + ':' + String(s * 10).padStart(2, '0') + '"></div>';
+    html += '</div>';
+  }
+  document.getElementById('timeline').innerHTML = html;
+  if (window.tlUpdateT) window.tlUpdateT();
+}
+drawTimeline();
+setInterval(drawTimeline, 60000);
+document.addEventListener('daychange', loadDay);
+loadDay();
+(function () {
+  var box = document.getElementById('timeline');
+  function idxAt(x, y) {
+    var el = document.elementFromPoint(x, y);
+    var c = el && el.closest ? el.closest('.tl-cell') : null;
+    return c ? Number(c.dataset.i) : -1;
+  }
+  function paint() {
+    box.querySelectorAll('.tl-cell').forEach(function (c) {
+      var i = Number(c.dataset.i), on = !!tlSel[i];
+      c.classList.toggle('on', on);
+      var cc = on && tcat[i] ? catColor(tcat[i]) : null;
+      if (cc) { c.style.setProperty('--bc', cc.c); c.style.setProperty('--bt', cc.t); }
+      else { c.style.removeProperty('--bc'); c.style.removeProperty('--bt'); }
+    });
+    updateT();
+  }
+  function runOf(i) {
+    var k = tcat[i], lo = i, hi = i;
+    while (lo > 0 && tlSel[lo - 1] && tcat[lo - 1] === k) lo--;
+    while (hi < 143 && tlSel[hi + 1] && tcat[hi + 1] === k) hi++;
+    return { lo: lo, hi: hi };
+  }
+  function apply(b) {
+    var lo = Math.min(tlDrag.a, b), hi = Math.max(tlDrag.a, b);
+    tlDrag.lo = lo; tlDrag.hi = hi;
+    var arr = tlDrag.base.slice();
+    for (var i = lo; i <= hi; i++) { if (!tlDrag.keep && tlDrag.base[i] && tcat[i]) continue; arr[i] = tlDrag.mode; }
+    tlSel = arr;
+    paint();
+  }
+  var timer = null, st = null;
+  function clearT() { if (timer) { clearTimeout(timer); timer = null; } }
+  box.addEventListener('touchstart', function (e) {
+    var t = e.touches[0], i = idxAt(t.clientX, t.clientY);
+    clearT();
+    if (i < 0 || e.touches.length > 1) { st = null; return; }
+    st = { i: i, x: t.clientX, y: t.clientY, moved: false, long: false };
+    timer = setTimeout(function () {
+      timer = null;
+      st.long = true;
+      var onAssigned = !!(tlSel[st.i] && tcat[st.i]);
+      tlDrag = { a: st.i, mode: onAssigned ? true : !tlSel[st.i], keep: onAssigned, base: tlSel.slice() };
+      apply(st.i);
+      if (navigator.vibrate) navigator.vibrate(12);
+    }, 350);
+  }, { passive: true });
+  box.addEventListener('touchmove', function (e) {
+    var t = e.touches[0];
+    if (tlDrag) {
+      e.preventDefault();
+      var i = idxAt(t.clientX, t.clientY);
+      if (i >= 0) apply(i);
+      return;
+    }
+    if (st && (Math.abs(t.clientX - st.x) > 8 || Math.abs(t.clientY - st.y) > 8)) { st.moved = true; clearT(); }
+  }, { passive: false });
+  box.addEventListener('touchend', function (e) {
+    clearT();
+    var d = tlDrag;
+    if (d && e.cancelable) e.preventDefault();
+    var tapRun = null;
+    if (st && !st.long && !st.moved) {
+      if (tlSel[st.i] && tcat[st.i]) tapRun = runOf(st.i);
+      else { tlSel = tlSel.slice(); tlSel[st.i] = !tlSel[st.i]; paint(); saveTime(); }
+    }
+    tlDrag = null; st = null;
+    if (d) saveTime();
+    if (d && d.mode && d.lo !== undefined) openModal(d.lo, d.hi, d.keep, d.keep ? null : d.base);
+    if (tapRun) openModal(tapRun.lo, tapRun.hi, true);
+  });
+  box.addEventListener('touchcancel', function () { clearT(); tlDrag = null; st = null; });
+  box.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  var modal = document.getElementById('modal'), range = null, openedAt = 0, assigned = false;
+  function hm(n) { return String(Math.floor(n / 6)).padStart(2, '0') + ':' + String((n % 6) * 10).padStart(2, '0'); }
+  function openModal(lo, hi, isAssigned, baseSel) {
+    modal.classList.remove('add-mode');
+    modal.classList.remove('tall');
+    modal.classList.remove('menu-mode', 'date-mode', 'edit-mode', 'confirm-mode', 'scope-mode', 'one-mode', 'can-tmr');
+    editId = '';
+    assigned = !!isAssigned;
+    range = { lo: lo, hi: hi, skip: {} };
+    if (baseSel) for (var q = lo; q <= hi; q++) if (baseSel[q] && tcat[q]) range.skip[q] = true;
+    catBox.querySelectorAll('.cat').forEach(function (x) { x.classList.toggle('on', assigned && x.dataset.key === tcat[lo]); });
+    document.getElementById('sheetTime').textContent = hm(lo) + ' – ' + hm(hi + 1);
+    var mins = (hi - lo + 1) * 10, h = Math.floor(mins / 60), mm = mins % 60;
+    document.getElementById('sheetDur').textContent = ((h ? h + '시간 ' : '') + (mm ? mm + '분' : '')).trim();
+    openedAt = Date.now();
+    modal.classList.add('open');
+  }
+  modal.addEventListener('click', function (e) {
+    if (e.target !== modal || Date.now() - openedAt < 350) return;
+    modal.classList.remove('open');
+    if (assigned) { assigned = false; range = null; updateT(); return; }
+    if (range) {
+      tlSel = tlSel.slice();
+      for (var i = range.lo; i <= range.hi; i++) if (!range.skip[i]) tlSel[i] = false;
+      paint();
+      saveTime();
+      range = null;
+    }
+  });
+  var catBox = document.getElementById('sheetCats');
+  function updateT() {
+    var r = tlDrag && tlDrag.lo !== undefined ? tlDrag : (modal.classList.contains('open') && range ? range : null);
+    box.querySelectorAll('.tl-cell').forEach(function (c) {
+      var i = Number(c.dataset.i);
+      c.classList.toggle('rng', !!r && i >= r.lo && i <= r.hi);
+    });
+  }
+  window.tlUpdateT = updateT;
+  new MutationObserver(updateT).observe(modal, { attributes: true, attributeFilter: ['class'] });
+  document.querySelectorAll('.cat-row .cat').forEach(function (c) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cat';
+    b.dataset.key = c.closest('.cat-row').dataset.cat;
+    b.textContent = (c.textContent || '').trim();
+    b.style.setProperty('--c', c.style.getPropertyValue('--c'));
+    b.addEventListener('click', function () {
+      if (!range) return;
+      var key = c.closest('.cat-row').dataset.cat;
+      tcat = Object.assign({}, tcat);
+      for (var i = range.lo; i <= range.hi; i++) if (!range.skip[i]) tcat[i] = key;
+      paint();
+      saveTime();
+      modal.classList.remove('open');
+      range = null;
+      assigned = false;
+      updateT();
+    });
+    catBox.appendChild(b);
+  });
+  document.getElementById('rangeOk').addEventListener('click', function () {
+    modal.classList.remove('open');
+    range = null;
+    assigned = false;
+    updateT();
+  });
+  document.getElementById('rangeCancel').addEventListener('click', function () {
+    modal.classList.remove('open');
+    if (assigned && range) {
+      tcat = Object.assign({}, tcat);
+      tlSel = tlSel.slice();
+      for (var j = range.lo; j <= range.hi; j++) { delete tcat[j]; tlSel[j] = false; }
+      paint();
+      saveTime();
+      range = null;
+      assigned = false;
+      updateT();
+      return;
+    }
+    if (range) {
+      tlSel = tlSel.slice();
+      for (var i = range.lo; i <= range.hi; i++) if (!range.skip[i]) tlSel[i] = false;
+      paint();
+      saveTime();
+      range = null;
+      updateT();
+    }
+  });
+  document.addEventListener('click', function (e) {
+    var it = e.target.closest && e.target.closest('.todo-item');
+    if (!it || e.target.closest('.chk')) return;
+    range = null;
+    document.getElementById('sheetTime').textContent = '';
+    document.getElementById('sheetDur').textContent = '';
+    curTodoId = it.dataset.id || '';
+    editScope = '';
+    editId = '';
+    resetMenu();
+    modal.classList.remove('add-mode', 'date-mode', 'edit-mode', 'confirm-mode', 'scope-mode', 'one-mode', 'can-tmr', 'tall', 'arc', 'arc-edit');
+    modal.classList.add('menu-mode');
+    if (curKey === dayKey(0) || curKey === dayKey(-1)) modal.classList.add('can-tmr');
+    openedAt = Date.now();
+    modal.classList.add('open');
+  });
+  function dayKey(off) {
+    var n = new Date();
+    n.setDate(n.getDate() + off);
+    return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+  }
+  document.querySelectorAll('.add').forEach(function (a) {
+    a.addEventListener('click', function () {
+      range = null;
+      document.getElementById('sheetTime').textContent = '';
+      document.getElementById('sheetDur').textContent = '';
+      var row = a.closest('.cat-row');
+      addCat = row.dataset.cat || '';
+      addCatName = (row.querySelector('.cat').textContent || '').trim();
+      modal.classList.remove('menu-mode', 'date-mode', 'edit-mode', 'confirm-mode', 'scope-mode', 'one-mode', 'can-tmr', 'arc', 'arc-edit');
+      editId = '';
+      arcEditId = '';
+      modal.classList.add('add-mode');
+      modal.classList.remove('tall');
+      openedAt = Date.now();
+      modal.classList.add('open');
+      todoInput.value = '';
+      memoInput.value = '';
+      startInput.value = '';
+      endInput.value = '';
+      checkOrder();
+      repDays.length = 0;
+      repEnd.value = '';
+      repEnd.min = curKey || '';
+      document.querySelectorAll('.opt').forEach(function (o) {
+        o.classList.remove('on');
+        o.querySelector('.sw').setAttribute('aria-checked', 'false');
+      });
+      document.querySelectorAll('.wd').forEach(function (b) { b.classList.remove('on'); });
+      setTimeout(function () { if (modal.classList.contains('open')) todoInput.focus({ preventScroll: true }); }, 320);
+    });
+  });
+  var todoInput = document.getElementById('todoTitle'), memoInput = document.getElementById('todoMemo'), startInput = document.getElementById('todoStart'), endInput = document.getElementById('todoEnd'), repEnd = document.getElementById('todoRepEnd'), repDays = [], curTodoId = '', editId = '', addCat = '', addCatName = '';
+  var arcId = '', arcEditId = '', arcDel = '', pendingArc = null, pendingFn = null, editScope = '', scopeAction = '';
+  window.askConfirm = function (msg, ok, fn) {
+    range = null;
+    modal.classList.remove('add-mode', 'menu-mode', 'date-mode', 'edit-mode', 'scope-mode', 'one-mode', 'can-tmr', 'arc', 'arc-edit', 'tall');
+    pendingArc = null; arcDel = ''; pendingFn = fn;
+    setConfirm(msg, ok);
+    modal.classList.add('confirm-mode');
+    openedAt = Date.now();
+    modal.classList.add('open');
+  };
+  function setConfirm(msg, ok) {
+    document.querySelector('.confirm-msg').textContent = msg;
+    document.getElementById('delOk').textContent = ok;
+  }
+  function seriesBase(id) { return String(id).split('-')[0]; }
+  function inSeries(x, base) {
+    var id = String(x.id);
+    return id.indexOf(base + '-') === 0 && /^\d{4}-\d{2}-\d{2}/.test(id.slice(base.length + 1));
+  }
+  async function purgeFuture(t, src) {
+    var fut = await futureCopies(t, src);
+    for (var i = 0; i < fut.length; i++) {
+      var ids = fut[i].ids;
+      var left = (fut[i].data.todos || []).filter(function (x) { return ids.indexOf(x.id) < 0; });
+      await store.save(fut[i].key, Object.assign({}, fut[i].data, { todos: left }));
+    }
+  }
+  async function futureCopies(t, src) {
+    var base = seriesBase(t.id), out = [];
+    var days = await store.all();
+    days.forEach(function (d) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d.key) || d.key <= src) return;
+      var ids = (d.data.todos || []).filter(function (x) { return inSeries(x, base) && x.id !== t.id; }).map(function (x) { return x.id; });
+      if (ids.length) out.push({ key: d.key, data: d.data, ids: ids });
+    });
+    return out;
+  }
+  function saveTodo(again) {
+    var title = todoInput.value.trim();
+    if (!title) { todoInput.focus(); return; }
+    if (arcEditId) {
+      var aid = arcEditId, amemo = isOn('optMemo') ? memoInput.value.trim() : '';
+      arcEditId = '';
+      todoInput.blur();
+      memoInput.blur();
+      modal.classList.remove('open');
+      (async function () {
+        var data = (await store.load('archive')) || {};
+        var its = (data.items || []).map(function (x) { return x.id === aid ? Object.assign({}, x, { title: title, memo: amemo }) : x; });
+        await store.save('archive', Object.assign({}, data, { items: its }));
+        renderArchive();
+      })();
+      return;
+    }
+    var isNew = !editId;
+    var list = (dayData.todos || []).slice();
+    var fields = { title: title, memo: isOn('optMemo') ? memoInput.value.trim() : '', start: isOn('optTime') ? validTime(startInput.value) : '', end: isOn('optTime') ? validTime(endInput.value) : '' };
+    fields.rep = (isOn('optRep') && repDays.length && repEnd.value && repEnd.value > (curKey || '')) ? { days: repDays.slice(), end: repEnd.value } : null;
+    if (editId) {
+      var eid = editId;
+      editId = '';
+      var sc = editScope;
+      editScope = '';
+      if (sc === 'one') delete fields.rep;
+      var edited = null, hadRep = false;
+      list = list.map(function (x) { if (x.id === eid) { hadRep = !!x.rep; edited = Object.assign({}, x, fields); return edited; } return x; });
+      dayData = Object.assign({}, dayData, { todos: list });
+      (async function (key) {
+        if (sc === 'one') return;
+        if (hadRep || edited.rep) {
+          await purgeFuture(edited, key);
+          repeatTodo(edited, key);
+        } else if (sc === 'all') {
+          await propagateFuture(edited, key, fields);
+        }
+      })(curKey);
+    } else {
+      list.push(Object.assign({ id: Date.now().toString(36), cat: addCat, catName: addCatName, done: false }, fields));
+      dayData = Object.assign({}, dayData, { todos: list });
+      repeatTodo(list[list.length - 1], curKey);
+    }
+    if (curKey) store.save(curKey, dayData);
+    renderTodos();
+    if (again === true && isNew) {
+      modal.classList.remove('open');
+      var row = document.querySelector('.cat-row[data-cat="' + addCat + '"] .add');
+      setTimeout(function () { if (row) row.click(); }, 200);
+      return;
+    }
+    todoInput.blur();
+    memoInput.blur();
+    startInput.blur();
+    endInput.blur();
+    modal.classList.remove('open');
+  }
+  document.querySelectorAll('.wd').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var n = +b.dataset.d, i = repDays.indexOf(n);
+      if (i >= 0) repDays.splice(i, 1); else repDays.push(n);
+      b.classList.toggle('on', i < 0);
+    });
+  });
+  function repeatTodo(t, key) {
+    var rp = t && t.rep;
+    if (!rp || !key || !rp.end || !rp.days || !rp.days.length || rp.end <= key) return;
+    var end = rp.end;
+    var p = key.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]), keys = [], days = rp.days.slice();
+    for (var i = 0; i < 366; i++) {
+      d.setDate(d.getDate() + 1);
+      var k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      if (k > end) break;
+      if (days.indexOf(d.getDay()) >= 0) keys.push(k);
+    }
+    (async function () {
+      for (var j = 0; j < keys.length; j++) {
+        var data = (await store.load(keys[j])) || {};
+        var todos = (data.todos || []).slice();
+        todos.push(Object.assign({}, t, { id: t.id + '-' + keys[j], done: false }));
+        await store.save(keys[j], Object.assign({}, data, { todos: todos }));
+      }
+    })();
+  }
+  function setOpt(id, on) {
+    var o = document.getElementById(id);
+    o.classList.toggle('on', on);
+    o.querySelector('.sw').setAttribute('aria-checked', on ? 'true' : 'false');
+  }
+  function resetMenu() {
+    var b = document.getElementById('menuDelete');
+    delete b.dataset.sure;
+  }
+  function findTodo() {
+    var l = dayData.todos || [];
+    for (var i = 0; i < l.length; i++) if (l[i].id === curTodoId) return l[i];
+    return null;
+  }
+  function startEdit(scope) {
+    var t = findTodo();
+    if (!t) return;
+    editScope = scope || '';
+    editId = t.id;
+    arcEditId = '';
+    modal.classList.remove('menu-mode', 'scope-mode', 'arc-edit');
+    modal.classList.add('add-mode', 'edit-mode');
+    if (editScope === 'one') modal.classList.add('one-mode'); else modal.classList.remove('one-mode');
+    todoInput.value = t.title || '';
+    memoInput.value = t.memo || '';
+    startInput.value = t.start || '';
+    endInput.value = t.end || '';
+    checkOrder();
+    repDays.length = 0;
+    repEnd.value = '';
+    repEnd.min = curKey || '';
+    document.querySelectorAll('.wd').forEach(function (b) { b.classList.remove('on'); });
+    setOpt('optMemo', !!t.memo);
+    setOpt('optTime', !!(t.start || t.end));
+    setOpt('optRep', false);
+    if (t.rep && t.rep.days && t.rep.days.length) {
+      t.rep.days.forEach(function (n) { repDays.push(n); });
+      repEnd.value = t.rep.end || '';
+      document.querySelectorAll('.wd').forEach(function (b) { b.classList.toggle('on', repDays.indexOf(+b.dataset.d) >= 0); });
+      setOpt('optRep', true);
+    }
+    todoInput.focus();
+  }
+  async function isRepeat(t) {
+    if (t.rep) return true;
+    if (/^[^-]+-\d{4}-\d{2}-\d{2}/.test(String(t.id))) return true;
+    return (await futureCopies(t, curKey)).length > 0;
+  }
+  function showScope(action) {
+    scopeAction = action;
+    var del = action === 'del', w = del ? '삭제' : '수정';
+    document.getElementById('scopeMsg').textContent = '반복 투두예요';
+    var one = document.getElementById('scopeOne'), all = document.getElementById('scopeAll');
+    one.textContent = '이 투두만 ' + w;
+    all.textContent = '이 투두와 앞으로의 투두 모두 ' + w;
+    one.className = all.className = 'act ' + (del ? 'danger' : 'ok');
+    modal.classList.remove('menu-mode');
+    modal.classList.add('scope-mode');
+  }
+  async function doDelete(all) {
+    var t = findTodo(), src = curKey;
+    if (!t) return;
+    modal.classList.remove('open');
+    dayData = Object.assign({}, dayData, { todos: (dayData.todos || []).filter(function (x) { return x.id !== t.id; }) });
+    if (src) store.save(src, dayData);
+    renderTodos();
+    if (all) await purgeFuture(t, src);
+  }
+  async function propagateFuture(t, src, f) {
+    var fut = await futureCopies(t, src);
+    for (var i = 0; i < fut.length; i++) {
+      var ids = fut[i].ids;
+      var todos = (fut[i].data.todos || []).map(function (x) { return ids.indexOf(x.id) >= 0 ? Object.assign({}, x, { title: f.title, memo: f.memo, start: f.start, end: f.end }) : x; });
+      await store.save(fut[i].key, Object.assign({}, fut[i].data, { todos: todos }));
+    }
+  }
+  document.getElementById('scopeOne').addEventListener('click', function () { if (scopeAction === 'edit') startEdit('one'); else doDelete(false); });
+  document.getElementById('scopeAll').addEventListener('click', function () { if (scopeAction === 'edit') startEdit('all'); else doDelete(true); });
+  document.getElementById('scopeCancel').addEventListener('click', function () { modal.classList.remove('open'); });
+  document.getElementById('menuEdit').addEventListener('click', async function () {
+    var t = findTodo();
+    if (!t) return;
+    if (await isRepeat(t)) showScope('edit'); else startEdit('');
+  });
+  document.getElementById('menuDelete').addEventListener('click', async function () {
+    var id = curTodoId;
+    var t0 = findTodo();
+    if (!t0) return;
+    if (await isRepeat(t0)) { showScope('del'); return; }
+    modal.classList.remove('open');
+    setTimeout(function () {
+      curTodoId = id;
+      arcDel = '';
+      pendingArc = null;
+      pendingFn = null;
+      setConfirm('정말 삭제할까요?', '삭제');
+      modal.classList.remove('menu-mode');
+      modal.classList.add('confirm-mode');
+      openedAt = Date.now();
+      modal.classList.add('open');
+    }, 340);
+  });
+  document.getElementById('delOk').addEventListener('click', function () {
+    if (pendingFn) {
+      var pf = pendingFn;
+      pendingFn = null;
+      modal.classList.remove('open');
+      pf();
+      return;
+    }
+    if (pendingArc) {
+      var p = pendingArc;
+      pendingArc = null;
+      archiveNow(p.t, p.src, true);
+      return;
+    }
+    if (arcDel) {
+      var did = arcDel;
+      arcDel = '';
+      modal.classList.remove('open');
+      (async function () {
+        var data = (await store.load('archive')) || {};
+        var its = (data.items || []).filter(function (x) { return x.id !== did; });
+        await store.save('archive', Object.assign({}, data, { items: its }));
+        renderArchive();
+      })();
+      return;
+    }
+    var id = curTodoId;
+    dayData = Object.assign({}, dayData, { todos: (dayData.todos || []).filter(function (x) { return x.id !== id; }) });
+    if (curKey) store.save(curKey, dayData);
+    renderTodos();
+    modal.classList.remove('open');
+  });
+  document.getElementById('delCancel').addEventListener('click', function () {
+    arcDel = '';
+    pendingArc = null;
+    pendingFn = null;
+    modal.classList.remove('open');
+  });
+  document.addEventListener('click', function (e) {
+    var it = e.target.closest && e.target.closest('.ar-item');
+    if (!it) return;
+    range = null;
+    document.getElementById('sheetTime').textContent = '';
+    document.getElementById('sheetDur').textContent = '';
+    arcId = it.dataset.id || '';
+    editId = '';
+    arcEditId = '';
+    arcDel = '';
+    resetMenu();
+    modal.classList.remove('add-mode', 'date-mode', 'edit-mode', 'confirm-mode', 'scope-mode', 'one-mode', 'can-tmr', 'tall', 'arc-edit');
+    modal.classList.add('arc', 'menu-mode');
+    openedAt = Date.now();
+    modal.classList.add('open');
+  });
+  document.getElementById('menuArcEdit').addEventListener('click', function () {
+    var t = (window.archiveItems || []).filter(function (x) { return x.id === arcId; })[0];
+    if (!t) return;
+    arcEditId = t.id;
+    editId = '';
+    modal.classList.remove('menu-mode', 'arc');
+    modal.classList.add('add-mode', 'arc-edit');
+    todoInput.value = t.title || '';
+    memoInput.value = t.memo || '';
+    startInput.value = '';
+    endInput.value = '';
+    checkOrder();
+    repDays.length = 0;
+    repEnd.value = '';
+    document.querySelectorAll('.wd').forEach(function (b) { b.classList.remove('on'); });
+    setOpt('optMemo', !!t.memo);
+    setOpt('optTime', false);
+    setOpt('optRep', false);
+    todoInput.focus();
+  });
+  document.getElementById('menuArcDelete').addEventListener('click', function () {
+    var id = arcId;
+    if (!id) return;
+    modal.classList.remove('open');
+    setTimeout(function () {
+      arcDel = id;
+      pendingArc = null;
+      pendingFn = null;
+      setConfirm('정말 삭제할까요?', '삭제');
+      modal.classList.remove('menu-mode');
+      modal.classList.add('confirm-mode');
+      openedAt = Date.now();
+      modal.classList.add('open');
+    }, 340);
+  });
+  var dateInput = document.getElementById('todoDate');
+  async function archiveNow(t, src, purge) {
+    modal.classList.remove('open');
+    if (purge) {
+      var fut = await futureCopies(t, src);
+      for (var i = 0; i < fut.length; i++) {
+        var ids = fut[i].ids;
+        var left = (fut[i].data.todos || []).filter(function (x) { return ids.indexOf(x.id) < 0; });
+        await store.save(fut[i].key, Object.assign({}, fut[i].data, { todos: left }));
+      }
+    }
+    var item = { id: t.id + '-a' + Date.now().toString(36), title: t.title || '', memo: t.memo || '', cat: t.cat || '', catName: t.catName || '' };
+    dayData = Object.assign({}, dayData, { todos: (dayData.todos || []).filter(function (x) { return x.id !== t.id; }) });
+    if (src) store.save(src, dayData);
+    renderTodos();
+    var data = (await store.load('archive')) || {};
+    var items = (data.items || []).slice();
+    items.push(item);
+    await store.save('archive', Object.assign({}, data, { items: items }));
+    renderArchive();
+  }
+  document.getElementById('menuArchive').addEventListener('click', async function () {
+    var t = findTodo(), src = curKey;
+    if (!t) return;
+    var fut = await futureCopies(t, src);
+    if (!fut.length) { archiveNow(t, src, false); return; }
+    modal.classList.remove('open');
+    setTimeout(function () {
+      arcDel = '';
+      pendingFn = null;
+      pendingArc = { t: t, src: src };
+      setConfirm('반복 투두예요.\n앞으로 반복되는 투두는 모두 삭제하고\n하나만 보관함으로 이동할까요?', '이동');
+      modal.classList.remove('menu-mode');
+      modal.classList.add('confirm-mode');
+      openedAt = Date.now();
+      modal.classList.add('open');
+    }, 340);
+  });
+  document.getElementById('menuMove').addEventListener('click', function () {
+    if (!findTodo()) return;
+    modal.classList.remove('menu-mode');
+    modal.classList.add('date-mode');
+    dateInput.value = curKey || '';
+  });
+  function todayKey() {
+    var n = new Date();
+    return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+  }
+  async function restoreArc(id, target) {
+    modal.classList.remove('open');
+    if (!id || !target) return;
+    var arc = (await store.load('archive')) || {};
+    var item = (arc.items || []).filter(function (x) { return x.id === id; })[0];
+    if (!item) return;
+    var same = curKey === target;
+    var day = same ? dayData : ((await store.load(target)) || {});
+    var todos = (day.todos || []).slice();
+    todos.push({ id: Date.now().toString(36), cat: item.cat || '', catName: item.catName || '', title: item.title || '', memo: item.memo || '', start: '', end: '', done: false });
+    day = Object.assign({}, day, { todos: todos });
+    if (same) { dayData = day; renderTodos(); }
+    await store.save(target, day);
+    await store.save('archive', Object.assign({}, arc, { items: (arc.items || []).filter(function (x) { return x.id !== id; }) }));
+    renderArchive();
+  }
+  document.getElementById('menuArcToday').addEventListener('click', function () { restoreArc(arcId, todayKey()); });
+  document.getElementById('menuArcMove').addEventListener('click', function () {
+    if (!arcId) return;
+    modal.classList.remove('menu-mode');
+    modal.classList.add('date-mode');
+    dateInput.value = todayKey();
+  });
+  document.getElementById('menuTomorrow').addEventListener('click', function () {
+    if (!findTodo()) return;
+    dateInput.value = dayKey(1);
+    moveTodo();
+  });
+  async function moveTodo() {
+    if (modal.classList.contains('arc')) { if (dateInput.value) restoreArc(arcId, dateInput.value); return; }
+    var t = findTodo(), target = dateInput.value, src = curKey;
+    if (!t || !target) return;
+    modal.classList.remove('open');
+    if (target === src) return;
+    var data = (await store.load(target)) || {};
+    var todos = (data.todos || []).slice();
+    var moved = Object.assign({}, t);
+    if (todos.some(function (x) { return x.id === moved.id; })) moved.id = moved.id + '-m' + Date.now().toString(36);
+    todos.push(moved);
+    await store.save(target, Object.assign({}, data, { todos: todos }));
+    if (curKey === src) {
+      dayData = Object.assign({}, dayData, { todos: (dayData.todos || []).filter(function (x) { return x.id !== t.id; }) });
+      store.save(src, dayData);
+      renderTodos();
+    }
+  }
+  document.getElementById('dateSave').addEventListener('click', moveTodo);
+  dateInput.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) moveTodo(); });
+  function isOn(id) { return document.getElementById(id).classList.contains('on'); }
+  document.querySelectorAll('.opt').forEach(function (o) {
+    var sw = o.querySelector('.sw');
+    sw.addEventListener('click', function () {
+      var on = !o.classList.contains('on');
+      o.classList.toggle('on', on);
+      sw.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+  });
+  function validTime(v) { return /^\d\d:\d\d$/.test(v) ? v : ''; }
+  function checkOrder() {
+    var s = validTime(startInput.value), e = validTime(endInput.value), bad = !!(s && e && e < s);
+    startInput.classList.toggle('bad', bad);
+    endInput.classList.toggle('bad', bad);
+  }
+  function fmtTime(raw) {
+    var d = raw.replace(/\D/g, '').slice(0, 4);
+    if (d.length === 4) {
+      var h = Math.min(23, parseInt(d.slice(0, 2), 10)), m = Math.min(59, parseInt(d.slice(2), 10));
+      d = String(h).padStart(2, '0') + String(m).padStart(2, '0');
+    }
+    return d.length > 2 ? d.slice(0, 2) + ':' + d.slice(2) : d;
+  }
+  startInput.addEventListener('input', function (e) {
+    var before = startInput.value.replace(/\D/g, '').length;
+    startInput.value = fmtTime(startInput.value);
+    checkOrder();
+    if (before >= 4 && !(e.inputType || '').startsWith('delete')) endInput.focus();
+  });
+  endInput.addEventListener('input', function () { endInput.value = fmtTime(endInput.value); checkOrder(); });
+  endInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Backspace' && !endInput.value) { e.preventDefault(); startInput.focus(); }
+  });
+  [startInput, endInput].forEach(function (el) {
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter') saveTodo(true); });
+  });
+  repEnd.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) saveTodo(true); });
+  memoInput.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); saveTodo(true); } });
+  document.getElementById('todoSave').addEventListener('click', function () { saveTodo(); });
+  todoInput.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) saveTodo(true); });
+})();
+
+(function () {
+  var det = document.getElementById('detail');
+  function wrapText(ctx, text, maxW) {
+    var out = [];
+    String(text || '').split('\n').forEach(function (para) {
+      var line = '';
+      for (var i = 0; i < para.length; i++) {
+        var t = line + para[i];
+        if (line && ctx.measureText(t).width > maxW) { out.push(line); line = para[i]; } else line = t;
+      }
+      out.push(line);
+    });
+    return out;
+  }
+  function rr(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  var FONT = 'system-ui, -apple-system, "Noto Sans KR", sans-serif';
+  function paintRight(ctx, x, y, w, draw, fg, bg) {
+    var GRAY = 'rgba(120,120,128,0.12)';
+    var rows = document.querySelectorAll('.cat-row:not(.tl-only)');
+    rows.forEach(function (row) {
+      var key = row.dataset.cat, name = (row.querySelector('.cat').textContent || '').trim();
+      var cc = catColor(key) || { c: '#888', t: '#fff' };
+      if (draw) {
+        ctx.fillStyle = GRAY; rr(ctx, x, y, w, 40, 20); ctx.fill();
+        ctx.fillStyle = cc.c; ctx.beginPath(); ctx.arc(x + 28, y + 20, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = fg; ctx.font = '400 14px ' + FONT; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+        ctx.fillText(name, x + 48, y + 21);
+      }
+      y += 40 + 4;
+      var mine = (dayData.todos || []).filter(function (t) { return t.cat === key || t.cat === name; });
+      mine = mine.filter(function (t) { return !t.done; }).concat(mine.filter(function (t) { return t.done; }));
+      mine.forEach(function (t) {
+        var tx = x + 20 + 18 + 10, tw = w - (tx - x) - 8;
+        ctx.font = '400 15px ' + FONT;
+        var tl = wrapText(ctx, t.title, tw), h = tl.length * 24;
+        var tm = (t.start || t.end) ? (t.start || '') + (t.end ? '-' + t.end : '') : '';
+        var ml = [];
+        if (t.memo) { ctx.font = '400 13px ' + FONT; ml = wrapText(ctx, t.memo, tw); }
+        if (draw) {
+          ctx.globalAlpha = t.done ? 0.5 : 1;
+          ctx.fillStyle = fg; ctx.font = '400 15px ' + FONT; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+          tl.forEach(function (ln, i) {
+            var ly = y + 6 + i * 24 + 12;
+            ctx.fillText(ln, tx, ly);
+            if (t.done) { ctx.fillRect(tx, ly, ctx.measureText(ln).width, 1); }
+          });
+          ctx.globalAlpha = 1;
+          var cx = x + 20 + 9, cy = y + 6 + 3 + 9;
+          ctx.lineWidth = 2; ctx.strokeStyle = cc.c; ctx.fillStyle = cc.c;
+          ctx.beginPath(); ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+          if (t.done) ctx.fill(); else ctx.stroke();
+          if (t.done) {
+            ctx.strokeStyle = cc.t; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.beginPath(); ctx.moveTo(cx - 3.5, cy); ctx.lineTo(cx - 1, cy + 2.6); ctx.lineTo(cx + 3.6, cy - 2.4); ctx.stroke();
+          }
+        }
+        var yy = y + 6 + h;
+        if (tm) {
+          if (draw) { ctx.globalAlpha = 0.6; ctx.fillStyle = fg; ctx.font = '400 13px ' + FONT; ctx.fillText(tm, tx, yy + 9); ctx.globalAlpha = 1; }
+          yy += 18;
+        }
+        if (ml.length) {
+          if (draw) { ctx.globalAlpha = 0.6; ctx.fillStyle = fg; ctx.font = '400 13px ' + FONT; ml.forEach(function (ln, i) { ctx.fillText(ln, tx, yy + 9 + i * 18); }); ctx.globalAlpha = 1; }
+          yy += ml.length * 18;
+        }
+        y = yy + 6 + 4;
+      });
+      y += 8;
+    });
+    return y;
+  }
+  function paintLeft(ctx, x, y, w, fg) {
+    var labW = 28, gap = 3, cw = (w - labW - gap * 5) / 6, rowH = 25, chh = 22;
+    for (var h = 0; h < 24; h++) {
+      var ry = y + h * rowH;
+      ctx.globalAlpha = 0.6; ctx.fillStyle = fg; ctx.font = '400 12px ' + FONT; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(h).padStart(2, '0'), x + labW - 6, ry + chh / 2 + 1);
+      ctx.globalAlpha = 1;
+      for (var k = 0; k < 6; k++) {
+        var i = h * 6 + k, cx = x + labW + k * (cw + gap);
+        var on = !!tlSel[i], cc = on && tcat[i] ? catColor(tcat[i]) : null;
+        ctx.fillStyle = on ? (cc ? cc.c : fg) : 'rgba(120,120,128,0.18)';
+        rr(ctx, cx, ry, cw, chh, chh / 2); ctx.fill();
+      }
+    }
+    return y + 24 * rowH;
+  }
+  function renderShot() {
+    var S = 2, M = 24, PW = 360, GAP = 32, W = M * 2 + PW * 2 + GAP, HEAD = 64, P = 12, IW = PW - P * 2;
+    var cs = getComputedStyle(document.body), bg = cs.backgroundColor, fg = cs.color;
+    var meas = document.createElement('canvas').getContext('2d');
+    var rightEnd = paintRight(meas, 0, 0, IW, false, fg, bg);
+    var leftH = 600 + P * 2, rightH = Math.max(60, rightEnd - 8) + P * 2;
+    var H = HEAD + Math.max(leftH, rightH) + M;
+    var cv = document.createElement('canvas');
+    cv.width = W * S; cv.height = H * S;
+    var ctx = cv.getContext('2d');
+    ctx.scale(S, S);
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    var p = (window.selKey || '').split('-');
+    ctx.fillStyle = fg; ctx.font = '700 22px ' + FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(p.length === 3 ? p[0] + '년 ' + p[1] + '월 ' + p[2] + '일' : '', M, 36);
+    var rx = M + PW + GAP;
+    ctx.fillStyle = 'rgba(120,120,128,0.08)';
+    rr(ctx, M, HEAD, PW, leftH, 20); ctx.fill();
+    rr(ctx, rx, HEAD, PW, rightH, 20); ctx.fill();
+    paintLeft(ctx, M + P, HEAD + P, IW, fg);
+    paintRight(ctx, rx + P, HEAD + P, IW, true, fg, bg);
+    return cv;
+  }
+  async function buildShotPage() {
+    var body = document.getElementById('detailBody');
+    body.textContent = '';
+    var wrap = document.createElement('div');
+    wrap.className = 'shot-wrap';
+    var img = document.createElement('img');
+    img.className = 'shot-img';
+    img.alt = '투두 이미지';
+    var save = document.createElement('button');
+    save.type = 'button';
+    save.className = 'save';
+    save.style.marginTop = '0';
+    save.textContent = '저장';
+    save.hidden = true;
+    var hint = document.createElement('div');
+    hint.className = 'shot-hint';
+    hint.textContent = '이미지를 길게 눌러 저장할 수도 있어요';
+    wrap.appendChild(img); wrap.appendChild(save); wrap.appendChild(hint);
+    body.appendChild(wrap);
+    var cv = renderShot(), blob = null;
+    img.src = cv.toDataURL('image/png');
+    cv.toBlob(function (b) { blob = b; }, 'image/png');
+    var dl = null;
+    try { if (window.claude && claude.use) dl = await claude.use('downloads'); } catch (e) {}
+    if (dl) save.hidden = false;
+    save.addEventListener('click', async function () {
+      if (!blob) { hint.textContent = '이미지를 준비하는 중이에요. 다시 눌러 주세요'; return; }
+      try {
+        await dl.save({ filename: 'todo-' + (window.selKey || 'day') + '.png', data: blob });
+        hint.textContent = '저장했어요';
+      } catch (e) {
+        hint.textContent = '저장하지 못했어요. 이미지를 길게 눌러 저장해 주세요';
+      }
+    });
+  }
+  function openDetail(title, kind) {
+    document.getElementById('detailBody').textContent = '';
+    if (kind === 'image') buildShotPage();
+    document.getElementById('detailTitle').textContent = title;
+    det.classList.add('open');
+    det.setAttribute('aria-hidden', 'false');
+  }
+  document.getElementById('setImage').addEventListener('click', function () { openDetail('이미지로 저장', 'image'); });
+  document.getElementById('setSync').addEventListener('click', function () { openDetail('동기화'); });
+  document.getElementById('detailBack').addEventListener('click', function () {
+    det.classList.remove('open');
+    det.setAttribute('aria-hidden', 'true');
+  });
+})();
+var cur = 0;
+var track = document.getElementById('track');
+function goTab(i) {
+  var n = track.children.length;
+  cur = Math.max(0, Math.min(n - 1, i));
+  track.style.transition = '';
+  track.style.transform = 'translateX(' + (-cur * 100) + '%)';
+  document.querySelectorAll('#nav button').forEach(function (x, k) { x.classList.toggle('active', k === cur); });
+}
+(function () {
+  var sx = 0, sy = 0, dx = 0, locked = null, ignore = false;
+  document.addEventListener('touchstart', function (e) {
+    ignore = document.getElementById('modal').classList.contains('open') || document.getElementById('detail').classList.contains('open');
+    var t = e.touches[0]; sx = t.clientX; sy = t.clientY; dx = 0; locked = null;
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (ignore || tlDrag || window.todoDragging) return;
+    var t = e.touches[0], mx = t.clientX - sx, my = t.clientY - sy;
+    if (locked === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) locked = Math.abs(mx) > Math.abs(my);
+    if (!locked) return;
+    var last = track.children.length - 1;
+    dx = ((cur === 0 && mx > 0) || (cur === last && mx < 0)) ? mx * 0.3 : mx;
+    track.style.transition = 'none';
+    track.style.transform = 'translateX(calc(' + (-cur * 100) + '% + ' + dx + 'px))';
+  }, { passive: true });
+  function end() {
+    if (locked && Math.abs(dx) > 60) goTab(cur + (dx < 0 ? 1 : -1)); else goTab(cur);
+    locked = null; dx = 0;
+  }
+  document.addEventListener('touchend', end);
+  document.addEventListener('touchcancel', end);
+})();
+</script>
+<script>
+/* OnDot 동기화 (Google 스프레드시트 + Apps Script 웹 앱)
+   POST(text/plain, JSON) → 웹 앱 URL
+   요청: { action: 'sync', since: <서버시각 ms>, docs: [{ key, u, data }] }
+   응답: { ok: true, now: <서버시각 ms>, docs: [{ key, u, data }] }
+   key = 'YYYY-MM-DD' 또는 'archive' / u = 문서 수정 시각(ms), 큰 쪽이 이김 */
+(function () {
+  var CFG_KEY = 'ondot-sync', DIRTY_KEY = 'ondot-dirty';
+  var cfg = readCfg();
+  var busy = false, again = false, timer = null, lastMsg = '', lastErr = false;
+
+  function readCfg() {
+    var d = { url: '', auto: true, since: 0, last: 0 };
+    try { return Object.assign(d, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (e) { return d; }
+  }
+  function writeCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {} }
+  function getDirty() { try { return JSON.parse(localStorage.getItem(DIRTY_KEY) || '[]'); } catch (e) { return []; } }
+  function setDirty(a) { try { localStorage.setItem(DIRTY_KEY, JSON.stringify(a)); } catch (e) {} }
+  function hasData(o) { return !!o && Object.keys(o).length > 0; }
+  function strip(o) { var c = Object.assign({}, o); delete c._u; return c; }
+  function fmt(ms) {
+    if (!ms) return '아직 동기화 안 함';
+    var d = new Date(ms);
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  function setStatus(msg, err) {
+    lastMsg = msg; lastErr = !!err;
+    var el = document.getElementById('syStatus');
+    if (el) { el.textContent = msg; el.classList.toggle('err', !!err); }
+  }
+
+  var baseSave = store.save;
+  store.save = async function (k, v) {
+    await baseSave(k, Object.assign({}, v, { _u: Date.now() }));
+    var d = getDirty();
+    if (d.indexOf(k) < 0) { d.push(k); setDirty(d); }
+    schedule();
+  };
+
+  function schedule(ms) {
+    if (!cfg.url || !cfg.auto || document.hidden) return;
+    clearTimeout(timer);
+    timer = setTimeout(function () { sync(); }, ms === undefined ? 1000 : ms);
+  }
+
+  async function post(body) {
+    var to, lim = new Promise(function (_, rej) { to = setTimeout(function () { var e = new Error('timeout'); e.name = 'AbortError'; rej(e); }, 25000); });
+    try {
+      var req = fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+      return await Promise.race([req, lim]);
+    } finally { clearTimeout(to); }
+  }
+
+  function reloadSoon() {
+    var m = document.getElementById('modal');
+    if ((m && m.classList.contains('open')) || window.todoDragging || tlDrag) { setTimeout(reloadSoon, 1500); return; }
+    curKey = null;
+    loadDay();
+  }
+
+  async function sync(manual) {
+    if (!cfg.url) return;
+    if (busy) { again = true; return; }
+    busy = true;
+    var failed = false;
+    if (manual || !cfg.last) setStatus('동기화 중…');
+    try {
+      if (!cfg.since) {
+        var all = await store.all(), dd = getDirty();
+        all.forEach(function (d) { if (dd.indexOf(d.key) < 0) dd.push(d.key); });
+        setDirty(dd);
+      }
+      var dirty = getDirty(), docs = [], sent = {};
+      for (var i = 0; i < dirty.length; i++) {
+        var k = dirty[i], data = (await store.load(k)) || {};
+        if (!hasData(data)) continue;
+        if (!data._u) { data._u = Date.now(); await baseSave(k, data); }
+        sent[k] = data._u;
+        docs.push({ key: k, u: data._u, data: strip(data) });
+      }
+      var j = await post({ action: 'sync', since: cfg.since || 0, docs: docs });
+      if (!j || !j.ok) throw new Error((j && j.error) || '서버 응답 오류');
+
+      var left = [];
+      for (var n = 0; n < dirty.length; n++) {
+        var dk = dirty[n], cur = (await store.load(dk)) || {};
+        var keep = (dk in sent) ? (cur._u || 0) !== sent[dk] : hasData(cur);
+        if (keep) left.push(dk);
+      }
+      setDirty(left);
+
+      var reload = false, arc = false, got = 0, inc = j.docs || [];
+      for (var m = 0; m < inc.length; m++) {
+        var sd = inc[m];
+        if (!sd || !sd.key) continue;
+        var lc = (await store.load(sd.key)) || {};
+        if ((lc._u || 0) >= (sd.u || 0)) continue;
+        await baseSave(sd.key, Object.assign({}, sd.data || {}, { _u: sd.u }));
+        got++;
+        if (sd.key === curKey) reload = true;
+        if (sd.key === 'archive') arc = true;
+      }
+      cfg.since = Number(j.now) || Date.now();
+      cfg.last = Date.now();
+      writeCfg();
+      setStatus('동기화 완료 · ' + fmt(cfg.last) + '\n올림 ' + docs.length + ' · 받음 ' + got);
+      if (arc) renderArchive();
+      if (reload) reloadSoon();
+    } catch (e) {
+      var msg = (e && e.name === 'AbortError') ? '응답이 없어요. 잠시 후 다시 시도해 주세요'
+        : (e instanceof TypeError) ? '연결하지 못했어요 (' + (e.message || e.name) + ')\n배포 액세스가 "모든 사용자"인지, URL이 /exec로 끝나는지 확인해 주세요'
+        : (e instanceof SyntaxError) ? '서버 응답을 읽지 못했어요. 웹 앱 배포 설정을 확인해 주세요'
+        : String((e && e.message) || e);
+      failed = true;
+      setStatus('실패: ' + msg, true);
+    } finally {
+      busy = false;
+      if (again) { again = false; schedule(500); } else schedule(failed ? 10000 : 1000);
+    }
+  }
+
+  function renderPage() {
+    var body = document.getElementById('detailBody');
+    body.textContent = '';
+    var w = document.createElement('div');
+    w.className = 'sy-wrap';
+    w.innerHTML =
+      '<label class="lbl" for="syUrl">웹 앱 URL</label>' +
+      '<input id="syUrl" class="sy-in" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/…/exec">' +
+      '<div class="sy-row"><span class="lbl">자동 동기화</span><button type="button" class="sy-sw" id="syAuto" role="switch" aria-label="자동 동기화"></button></div>' +
+      '<button type="button" class="save" id="sySave">저장하고 동기화</button>' +
+      '<div class="sy-status" id="syStatus"></div>';
+    body.appendChild(w);
+    var url = document.getElementById('syUrl'), sw = document.getElementById('syAuto');
+    url.value = cfg.url;
+    sw.classList.toggle('on', !!cfg.auto);
+    sw.setAttribute('aria-checked', cfg.auto ? 'true' : 'false');
+    setStatus(lastMsg || (cfg.url ? '마지막 동기화 · ' + fmt(cfg.last) : ''), lastErr);
+    sw.addEventListener('click', function () {
+      cfg.auto = !cfg.auto;
+      sw.classList.toggle('on', cfg.auto);
+      sw.setAttribute('aria-checked', cfg.auto ? 'true' : 'false');
+      writeCfg();
+    });
+    document.getElementById('sySave').addEventListener('click', function () {
+      var u = url.value.trim();
+      if (u && !/^https:\/\//i.test(u)) { setStatus('https:// 로 시작하는 URL을 넣어 주세요', true); return; }
+      if (u && !/\/exec$/.test(u)) { setStatus('URL이 /exec 로 끝나야 해요', true); return; }
+      if (u !== cfg.url) cfg.since = 0;
+      cfg.url = u;
+      writeCfg();
+      if (!u) { setStatus('동기화를 껐어요'); return; }
+      sync(true);
+    });
+  }
+
+  document.getElementById('setSync').addEventListener('click', renderPage);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) schedule(500); });
+  window.addEventListener('online', function () { schedule(500); });
+  schedule(1500);
+})();
+</script>
+<script>
+/* 뒤로가기: 시트/상세화면/탭을 히스토리에 연결 */
+(function () {
+  var layers = [], pending = 0;
+  var modal = document.getElementById('modal'), detail = document.getElementById('detail');
+  var baseGoTab = window.goTab;
+  try { history.replaceState({ od: 0 }, ''); } catch (e) { return; }
+  function push(n) {
+    if (layers.indexOf(n) >= 0) return;
+    layers.push(n);
+    history.pushState({ od: layers.length }, '');
+  }
+  function release(n) {
+    var i = layers.lastIndexOf(n);
+    if (i < 0) return;
+    layers.splice(i, 1);
+    if (i === layers.length) { pending++; history.back(); }
+  }
+  function watch(el, n) {
+    new MutationObserver(function () {
+      if (el.classList.contains('open')) push(n); else release(n);
+    }).observe(el, { attributes: true, attributeFilter: ['class'] });
+  }
+  watch(modal, 'modal');
+  watch(detail, 'detail');
+  window.goTab = function (i) {
+    baseGoTab(i);
+    if (window.cur !== 0) push('tab'); else release('tab');
+  };
+  function close(n) {
+    if (n === 'modal') {
+      modal.click();
+      if (modal.classList.contains('open')) modal.classList.remove('open');
+    } else if (n === 'detail') {
+      document.getElementById('detailBack').click();
+    } else if (n === 'tab') {
+      baseGoTab(0);
+    }
+  }
+  window.addEventListener('popstate', function (e) {
+    if (pending > 0) { pending--; return; }
+    var d = (e.state && e.state.od) || 0;
+    while (layers.length > d) close(layers.pop());
+  });
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', function () { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {} });
+}
+</script>
+</body>
+</html>
